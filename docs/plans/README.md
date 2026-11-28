@@ -11,6 +11,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 |---|-------|--------------|--------|
 | [0004](0004-trade-planner-bindings.md) | Trade Planner Python Bindings (`tantra.trade_plan`) | `tantra-ffi` | Proposed — root plan `docs/plans/0008` |
 | [0005](0005-design-review-2026-11.md) | tantra-ffi design review (2026-11): native-first bindings, parity vectors, typed errors & wheel release matrix | `tantra-ffi` | Proposed (2026-11-23) — root plan `docs/plans/0021` |
+| [0006](0006-python-sdk-research-dossier-cashflow-and-mcp-client.md) | Python SDK `ResearchDossier`, `CashFlowSchedule` Backtest, `XIRR` & Unified ACP/MCP Client Bindings | `crates/tantra-ffi-codegen`, `crates/tantra-ffi-py`, `python/tantra/` | Proposed (2026-11-28) — gap 0012; root plan `docs/plans/0024` |
 
 ## Implemented Plans
 

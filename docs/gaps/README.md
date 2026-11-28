@@ -19,6 +19,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0009](0009-strategy-runner-placeholder.md) | `StrategyRunner` GIL-free batch is a placeholder checksum | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
+| [0012](0012-expose-cashflow-backtest-and-dossier-schemas-in-wheel.md) | Python wheel lacks `ResearchDossier`, `CashFlowSchedule`, `XIRR`, and `/api/v2/{portfolios,research/dossiers}` bindings | high feature/dedup | open — [plan 0006](../plans/0006-python-sdk-research-dossier-cashflow-and-mcp-client.md) |
 
 ## Closed Gaps
 
