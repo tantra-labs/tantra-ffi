@@ -1290,8 +1290,10 @@ class RiskLimits(TypedDict, total=False):
     max_notional_per_order: str | None
     max_position_concentration_pct: str | None
     max_quantity_per_order: str | None
+    max_reference_age_ms: int | None
     order_rate_limit: Any
     price_collar_bps: int | None
+    strictness: Any
 
 
 class RollingFiveDayAnalysis(TypedDict, total=False):

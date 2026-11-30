@@ -50,6 +50,39 @@ fn domain_schema_has_definitions() {
     }
 }
 
+/// Plan 0006 / gap 0012: the v12 research contracts ship in the wheel schema.
+#[test]
+fn domain_schema_has_v12_research_contracts() {
+    let schema = domain_schema();
+    let definitions = schema["definitions"]
+        .as_object()
+        .expect("definitions must be an object");
+    for key in [
+        "ResearchDossier",
+        "VerificationReceipt",
+        "PortfolioImpactDelta",
+        "PayoffCurveSpec",
+        "CandidateTradeSpec",
+        "CashFlowProjectionSummary",
+        "CashFlowSchedule",
+        "CashFlowEvent",
+        "OptionsCapitalCheck",
+        "FeeEstimateRequest",
+    ] {
+        assert!(
+            definitions.contains_key(key),
+            "definitions is missing {key}"
+        );
+    }
+    let openapi = openapi_document();
+    assert!(
+        openapi["components"]["schemas"]
+            .get("ResearchDossier")
+            .is_some(),
+        "openapi components must mirror the research definitions"
+    );
+}
+
 #[test]
 fn openapi_is_310() {
     let doc = openapi_document();

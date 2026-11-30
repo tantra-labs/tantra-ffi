@@ -443,7 +443,7 @@ dependencies = [
  "sha1",
  "sync_wrapper",
  "tokio",
- "tokio-tungstenite 0.24.0",
+ "tokio-tungstenite",
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
@@ -3970,7 +3970,7 @@ dependencies = [
  "tantra-agent-llm",
  "thiserror 1.0.69",
  "tokio",
- "tokio-tungstenite 0.24.0",
+ "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "tracing-subscriber",
@@ -4054,6 +4054,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tantra-agent-forecast"
+version = "0.1.0"
+dependencies = [
+ "rust_decimal",
+ "rust_decimal_macros",
+ "serde",
+ "serde_json",
+ "tantra-core",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "tantra-agent-llm"
 version = "0.1.0"
 dependencies = [
@@ -4074,6 +4086,38 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "tantra-agent-mcp"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bytes",
+ "chrono",
+ "futures",
+ "rand 0.8.8",
+ "reqwest",
+ "rust_decimal",
+ "rust_decimal_macros",
+ "schemars 0.8.22",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tantra-agent-analytics",
+ "tantra-agent-chat",
+ "tantra-agent-core",
+ "tantra-agent-forecast",
+ "tantra-agent-llm",
+ "tantra-agent-prompt",
+ "tantra-agent-replay",
+ "tantra-core",
+ "tantra-risk",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -4133,22 +4177,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tantra-exec-auth"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "reqwest",
- "rust_decimal",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
 name = "tantra-exec-core"
 version = "0.1.0"
 dependencies = [
@@ -4185,28 +4213,6 @@ dependencies = [
  "tantra-exec-core",
  "tantra-risk",
  "thiserror 1.0.69",
- "uuid",
-]
-
-[[package]]
-name = "tantra-exec-zerodha"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "futures",
- "reqwest",
- "rust_decimal",
- "serde",
- "serde_json",
- "tantra-core",
- "tantra-exec-auth",
- "tantra-exec-core",
- "thiserror 1.0.69",
- "tokio",
- "tokio-tungstenite 0.26.2",
- "tracing",
  "uuid",
 ]
 
@@ -4261,6 +4267,18 @@ dependencies = [
  "tantra-core",
  "tantra-ledger-journal",
  "tantra-ledger-oms",
+ "tantra-ledger-portfolio",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "tantra-ledger-allocation"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rust_decimal",
+ "serde",
+ "tantra-core",
  "tantra-ledger-portfolio",
  "thiserror 1.0.69",
 ]
@@ -4329,7 +4347,7 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "tokio-stream",
- "tokio-tungstenite 0.24.0",
+ "tokio-tungstenite",
  "tracing",
  "uuid",
 ]
@@ -4433,6 +4451,7 @@ dependencies = [
  "tantra-agent-chat-tools",
  "tantra-core",
  "tantra-ledger",
+ "tantra-risk",
  "thiserror 1.0.69",
 ]
 
@@ -4466,9 +4485,11 @@ dependencies = [
  "tantra-agent-chat-tools",
  "tantra-agent-core",
  "tantra-agent-llm",
+ "tantra-agent-mcp",
  "tantra-core",
  "tantra-exec-paper",
  "tantra-ledger",
+ "tantra-ledger-allocation",
  "tantra-ledger-journal",
  "tantra-ledger-performance",
  "tantra-ledger-portfolio",
@@ -4513,6 +4534,7 @@ dependencies = [
  "tantra-exec-paper",
  "tantra-ledger",
  "tantra-ledger-journal",
+ "tantra-ledger-performance",
  "tantra-ledger-portfolio",
  "tantra-market-store",
  "tantra-risk",
@@ -4591,7 +4613,6 @@ dependencies = [
  "tantra-core",
  "tantra-exec-core",
  "tantra-exec-paper",
- "tantra-exec-zerodha",
  "tantra-ledger-oms",
  "tantra-market-finance",
  "tantra-market-indicators",
@@ -4825,23 +4846,7 @@ dependencies = [
  "rustls-pki-types",
  "tokio",
  "tokio-rustls",
- "tungstenite 0.24.0",
- "webpki-roots 0.26.11",
-]
-
-[[package]]
-name = "tokio-tungstenite"
-version = "0.26.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a9daff607c6d2bf6c16fd681ccb7eecc83e4e2cdc1ca067ffaadfca5de7f084"
-dependencies = [
- "futures-util",
- "log",
- "rustls",
- "rustls-pki-types",
- "tokio",
- "tokio-rustls",
- "tungstenite 0.26.2",
+ "tungstenite",
  "webpki-roots 0.26.11",
 ]
 
@@ -5128,25 +5133,6 @@ dependencies = [
  "rustls-pki-types",
  "sha1",
  "thiserror 1.0.69",
- "utf-8",
-]
-
-[[package]]
-name = "tungstenite"
-version = "0.26.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4793cb5e56680ecbb1d843515b23b6de9a75eb04b66643e256a396d43be33c13"
-dependencies = [
- "bytes",
- "data-encoding",
- "http",
- "httparse",
- "log",
- "rand 0.9.5",
- "rustls",
- "rustls-pki-types",
- "sha1",
- "thiserror 2.0.21",
  "utf-8",
 ]
 

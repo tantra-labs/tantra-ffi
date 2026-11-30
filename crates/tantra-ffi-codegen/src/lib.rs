@@ -129,6 +129,47 @@ fn definitions() -> Value {
         "MetricDefinition".to_owned(),
         schema_for_type::<core::MetricDefinition>(),
     );
+    // v12 verifiable-research contracts (plan 0006 / gap 0012, root plan 0024).
+    defs.insert(
+        "ResearchDossier".to_owned(),
+        schema_for_type::<core::ResearchDossier>(),
+    );
+    defs.insert(
+        "VerificationReceipt".to_owned(),
+        schema_for_type::<core::VerificationReceipt>(),
+    );
+    defs.insert(
+        "PortfolioImpactDelta".to_owned(),
+        schema_for_type::<core::PortfolioImpactDelta>(),
+    );
+    defs.insert(
+        "PayoffCurveSpec".to_owned(),
+        schema_for_type::<core::PayoffCurveSpec>(),
+    );
+    defs.insert(
+        "CandidateTradeSpec".to_owned(),
+        schema_for_type::<core::CandidateTradeSpec>(),
+    );
+    defs.insert(
+        "CashFlowProjectionSummary".to_owned(),
+        schema_for_type::<core::CashFlowProjectionSummary>(),
+    );
+    defs.insert(
+        "CashFlowSchedule".to_owned(),
+        schema_for_type::<core::CashFlowSchedule>(),
+    );
+    defs.insert(
+        "CashFlowEvent".to_owned(),
+        schema_for_type::<core::CashFlowEvent>(),
+    );
+    defs.insert(
+        "OptionsCapitalCheck".to_owned(),
+        schema_for_type::<core::OptionsCapitalCheck>(),
+    );
+    defs.insert(
+        "FeeEstimateRequest".to_owned(),
+        schema_for_type::<core::FeeEstimateRequest>(),
+    );
     Value::Object(defs)
 }
 
