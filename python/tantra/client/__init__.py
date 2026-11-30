@@ -65,6 +65,18 @@ def _money(name: str, value: object) -> str:
     raise TypeError(f"{name} must be Decimal, int or str, not {type(value).__name__}")
 
 
+def _no_floats(name: str, value: object) -> None:
+    """Reject ``float`` anywhere in a JSON body (Zero Floats: money crosses as strings)."""
+    if isinstance(value, float):
+        raise TypeError(f"{name} contains a float; use Decimal, int or str")
+    if isinstance(value, Mapping):
+        for k, v in value.items():
+            _no_floats(f"{name}.{k}", v)
+    elif isinstance(value, list | tuple):
+        for i, v in enumerate(value):
+            _no_floats(f"{name}[{i}]", v)
+
+
 class Client:
     """Synchronous client for ``/api/v2``. Build with :meth:`http` or :meth:`from_config`."""
 
@@ -214,6 +226,80 @@ class Client:
 
     def backtest_journal(self, run_id: str) -> Any:
         return self._t.request("GET", f"/backtests/{_seg(run_id)}/journal")
+
+    def run_cashflow_backtest(
+        self,
+        cashflow_schedule: Mapping[str, Any],
+        *,
+        timeout: float = 60.0,
+        poll_interval: float = 0.5,
+        **fields: Any,
+    ) -> BacktestResult:
+        """Run a SIP / scheduled-contribution backtest (``BacktestRequest.cashflow_schedule``).
+
+        ``cashflow_schedule`` is a canonical ``tantra_core::CashFlowSchedule`` (see
+        ``schema/domain_schema.json``); the manifest reports ``xirr`` / ``twrr`` /
+        ``total_contributed`` when the run completes.
+        """
+        _no_floats("cashflow_schedule", cashflow_schedule)
+        return self.run_backtest(
+            timeout=timeout,
+            poll_interval=poll_interval,
+            cashflow_schedule=dict(cashflow_schedule),
+            **fields,
+        )
+
+    # -- portfolios (caller-scoped SSOT, runtime plan 0014 Phase A) ----------------------
+    # Responses are untyped (``Any``) until the runtime's openapi.v2.json carries
+    # request/response schemas for these routes: tantra-runtime/docs/gaps/0023-single-route-inventory.md.
+    def list_portfolios(self) -> Any:
+        return self._t.request("GET", "/portfolios")
+
+    def portfolio(self, portfolio_id: str) -> Any:
+        return self._t.request("GET", f"/portfolios/{_seg(portfolio_id)}")
+
+    def portfolio_risk(self, portfolio_id: str) -> Any:
+        return self._t.request("GET", f"/portfolios/{_seg(portfolio_id)}/risk")
+
+    def evaluate_portfolio_impact(
+        self,
+        portfolio_id: str,
+        trades: list[Mapping[str, Any]],
+        limits: Mapping[str, Any] | None = None,
+    ) -> Any:
+        """Before/after concentration of proposed trades (``POST /portfolios/{id}/impact``).
+
+        Each trade is ``{"instrument": InstrumentId, "side": "BUY"|"SELL",
+        "quantity": Decimal, "price": Decimal | None}``; ``limits`` is a
+        ``tantra_risk::ConcentrationLimits`` (unset limits are not enforced).
+        """
+        body: dict[str, Any] = {"trades": [dict(t) for t in trades]}
+        if limits is not None:
+            body["limits"] = dict(limits)
+        _no_floats("impact", body)
+        return self._t.request(
+            "POST", f"/portfolios/{_seg(portfolio_id)}/impact", body=body
+        )
+
+    # -- research dossiers (runtime plan 0014 Phase B) -----------------------------------
+    def list_research_dossiers(self, limit: int | None = None) -> Any:
+        return self._t.request(
+            "GET",
+            "/research/dossiers",
+            query={"limit": None if limit is None else str(limit)},
+        )
+
+    def research_dossier(self, dossier_id: str) -> Any:
+        return self._t.request("GET", f"/research/dossiers/{_seg(dossier_id)}")
+
+    def publish_research_dossier(self, dossier: Mapping[str, Any]) -> Any:
+        """Publish a ``tantra_core::ResearchDossier``; the runtime pushes it to the live
+        Research tab over ``/api/v2/stream`` (``research`` channel).
+
+        Validate locally first with ``tantra.research.validate_research_dossier``.
+        """
+        _no_floats("dossier", dossier)
+        return self._t.request("POST", "/research/dossiers", body=dict(dossier))
 
 
 def _status(manifest: Any) -> str | None:

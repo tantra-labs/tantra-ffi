@@ -244,3 +244,91 @@ def test_from_config_unresolvable_reference_is_an_error(tmp_path, monkeypatch):
     with pytest.raises(ClientError) as info:
         Client.from_config()
     assert info.value.code == "config_error"
+
+
+# -- plan 0006 / gap 0012: portfolios, impact, dossiers, cash-flow backtests --------------
+
+_INR = {"amount": "10000", "currency": "INR"}
+_SCHEDULE = {
+    "initial_capital": {"amount": "0", "currency": "INR"},
+    "periodic_amount": _INR,
+    "cadence": {"kind": "monthly_ist_day", "day": 5},
+    "installments": 24,
+    "start_date_ist": "2026-01-05",
+}
+
+
+def test_portfolio_routes(server: _Server) -> None:
+    server.responder = lambda *_: (200, _env({"equity": 100000.5}))
+    c = Client.http(server.url)
+    c.list_portfolios()
+    c.portfolio("core/1")
+    risk = c.portfolio_risk("core")
+    assert isinstance(risk["equity"], Decimal)
+    assert [(m, p) for m, p, _, _ in server.requests] == [
+        ("GET", "/api/v2/portfolios"),
+        ("GET", "/api/v2/portfolios/core%2F1"),
+        ("GET", "/api/v2/portfolios/core/risk"),
+    ]
+
+
+def test_evaluate_portfolio_impact_sends_decimal_strings(server: _Server) -> None:
+    server.responder = lambda *_: (200, _env({"hhi_after": "0.21"}))
+    trade = {
+        "instrument": {"exchange": "NSE", "symbol": "TCS"},
+        "side": "BUY",
+        "quantity": Decimal(5),
+        "price": Decimal("4100.50"),
+    }
+    Client.http(server.url).evaluate_portfolio_impact(
+        "core", [trade], limits={"max_single_instrument_weight": Decimal("0.2")}
+    )
+    method, path, _, raw = server.requests[0]
+    assert (method, path) == ("POST", "/api/v2/portfolios/core/impact")
+    body = json.loads(raw)
+    assert body["trades"][0]["price"] == "4100.50"
+    assert body["limits"] == {"max_single_instrument_weight": "0.2"}
+
+
+def test_impact_rejects_float_money(server: _Server) -> None:
+    trade = {"instrument": {}, "side": "BUY", "quantity": 1.5}
+    with pytest.raises(TypeError, match=r"impact\.trades\[0\]\.quantity"):
+        Client.http(server.url).evaluate_portfolio_impact("core", [trade])
+    assert server.requests == []
+
+
+def test_research_dossier_routes(server: _Server) -> None:
+    server.responder = lambda *_: (200, _env({"dossiers": []}))
+    c = Client.http(server.url)
+    c.list_research_dossiers(limit=5)
+    c.list_research_dossiers()
+    c.research_dossier("d-1")
+    c.publish_research_dossier({"use_case": "capital_deployment", "x": Decimal("1.5")})
+    reqs = [(m, p) for m, p, _, _ in server.requests]
+    assert reqs == [
+        ("GET", "/api/v2/research/dossiers?limit=5"),
+        ("GET", "/api/v2/research/dossiers"),
+        ("GET", "/api/v2/research/dossiers/d-1"),
+        ("POST", "/api/v2/research/dossiers"),
+    ]
+    assert json.loads(server.requests[3][3])["x"] == "1.5"
+    with pytest.raises(TypeError):
+        c.publish_research_dossier({"x": 0.1})
+
+
+def test_run_cashflow_backtest_posts_schedule(server: _Server) -> None:
+    def respond(method: str, path: str, hdrs: dict[str, str], body: bytes) -> Reply:
+        return 200, _env({"run_id": "r9", "status": "completed", "xirr": "0.11"})
+
+    server.responder = respond
+    res = Client.http(server.url).run_cashflow_backtest(
+        _SCHEDULE, strategy="sip_rebalancer", initial_capital=Decimal(0)
+    )
+    assert (res.run_id, res.status) == ("r9", "completed")
+    sent = json.loads(server.requests[0][3])
+    assert sent["cashflow_schedule"] == _SCHEDULE
+    assert sent["strategy"] == "sip_rebalancer" and sent["initial_capital"] == "0"
+    with pytest.raises(TypeError):
+        Client.http(server.url).run_cashflow_backtest(
+            {**_SCHEDULE, "installments": 2.0}
+        )
