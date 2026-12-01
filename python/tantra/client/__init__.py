@@ -252,6 +252,11 @@ class Client:
     # -- portfolios (caller-scoped SSOT, runtime plan 0014 Phase A) ----------------------
     # Responses are untyped (``Any``) until the runtime's openapi.v2.json carries
     # request/response schemas for these routes: tantra-runtime/docs/gaps/0023-single-route-inventory.md.
+    def portfolio_summary(self) -> Any:
+        """The caller's valued portfolio (``GET /portfolio``): ``cash``, ``equity``,
+        ``holdings`` (``instrument``, ``quantity``, ``market_value``) and ``positions``."""
+        return self._t.request("GET", "/portfolio")
+
     def list_portfolios(self) -> Any:
         return self._t.request("GET", "/portfolios")
 

@@ -264,11 +264,14 @@ def test_portfolio_routes(server: _Server) -> None:
     c.list_portfolios()
     c.portfolio("core/1")
     risk = c.portfolio_risk("core")
+    summary = c.portfolio_summary()
     assert isinstance(risk["equity"], Decimal)
+    assert isinstance(summary["equity"], Decimal)
     assert [(m, p) for m, p, _, _ in server.requests] == [
         ("GET", "/api/v2/portfolios"),
         ("GET", "/api/v2/portfolios/core%2F1"),
         ("GET", "/api/v2/portfolios/core/risk"),
+        ("GET", "/api/v2/portfolio"),
     ]
 
 
