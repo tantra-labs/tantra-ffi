@@ -7,7 +7,7 @@ Small, self-contained statistics and linear-algebra routines (period returns,
 mean, population std-dev, covariance matrix, Gauss-Jordan linear solver, OLS).
 They mirror the public semantics of the Rust engines shipped in the Fincept/
 Quantcept gap-closing build order — ``tantra-ledger-allocation``,
-``tantra-agent-forecast``, ``tantra-agent-panel`` — so a learner can step
+``tantra-agent-analytics`` (``forecast``, ``panel``) — so a learner can step
 through the same math the crates run, in exact ``Decimal``, offline. The Rust
 crates remain the canonical engines; this is the wheel learning-path surface
 (ported from ``tantra_examples/quant``, tantra-examples gap 0001).
