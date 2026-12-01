@@ -36,6 +36,8 @@ from tantra.types import to_decimal
 if TYPE_CHECKING:
     from typing import Self
 
+    from tantra.funding import CashFlow
+
 __all__ = [
     "LEGACY_ENTRY_POINTS",
     "ArbitrageStrategy",
@@ -245,6 +247,9 @@ class Strategy(ABC):
         """A market trade print (the strategy's own executions arrive in ``on_fill``)."""
 
     def on_fill(self, fill: Trade) -> None: ...
+
+    def on_cashflow(self, flow: CashFlow) -> None:
+        """A deposit was credited; called by runners before that session's bars."""
 
     def on_stop(self) -> Any: ...
 

@@ -208,6 +208,14 @@ class _PythonSim:
         """Cash that may fund a buy now: booked cash less unsettled sale proceeds."""
         return self.cash - self.unsettled
 
+    def deposit_cash(self, amount: Money) -> None:
+        """Credit a deposit, available at once (funding flows are not sale proceeds)."""
+        if amount.currency != self._currency:
+            raise ValueError(f"currency mismatch: deposit {amount}, port {self._currency}")
+        if amount.amount <= 0:
+            raise ValueError("deposit must be > 0")
+        self.cash = self.cash + amount
+
     @property
     def working_orders(self) -> list[str]:
         """Ids of orders not yet filled, rejected or cancelled, in submission order."""
@@ -570,6 +578,10 @@ class NextOpenExecution(BaseExecutionPort):
     def available_cash(self) -> Money:
         """Cash that may fund a buy now: booked cash less unsettled sale proceeds."""
         return self._impl.available_cash
+
+    def deposit_cash(self, amount: Money) -> None:
+        """Credit a deposit, available at once (see ``_PythonSim.deposit_cash``)."""
+        self._impl.deposit_cash(amount)
 
     @property
     def working_orders(self) -> list[str]:

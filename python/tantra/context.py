@@ -19,6 +19,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from decimal import Decimal
 
+from tantra.funding import PortfolioBaseline
 from tantra.instrument import Instrument, InstrumentId
 from tantra.money import Currency, Money
 from tantra.order import OrderIntent, OrderSide, validate_intent
@@ -88,6 +89,10 @@ class StrategyContext(ABC):
     def submit(self, intent: OrderIntent) -> None:
         """Queue an intent; the runner turns it into an order after the current hook returns."""
 
+    def portfolio_baseline(self) -> PortfolioBaseline | None:
+        """Holdings and sector caps outside the run, or ``None`` if the run supplies none."""
+        return None
+
     # -- optional order management (concrete defaults keep older contexts valid) -----
     def cancel(self, intent: OrderIntent) -> None:
         """Ask for ``intent``'s order to be cancelled. Default: not supported, does nothing.
@@ -136,6 +141,7 @@ class LedgerContext(StrategyContext):
     ) -> None:
         self._now = 0
         self._cash = cash if isinstance(cash, Money) else Money.from_major(cash, currency)
+        self._baseline: PortfolioBaseline | None = None
         self._positions: dict[InstrumentId, Decimal] = {}
         self._pending: dict[tuple[InstrumentId, OrderSide], Decimal] = {}
         self._instruments: dict[InstrumentId, Instrument] = {}
@@ -161,6 +167,20 @@ class LedgerContext(StrategyContext):
 
     def cash(self) -> Money:
         return self._cash
+
+    def deposit(self, amount: Money) -> None:
+        """Credit a cash deposit (a runner calls this for each ``CashFlow``)."""
+        if amount.currency != self.currency:
+            raise ValueError(f"currency mismatch: deposit {amount}, context {self.currency}")
+        if amount.amount <= 0:
+            raise ValueError("deposit must be > 0")
+        self._cash = self._cash + amount
+
+    def set_portfolio_baseline(self, baseline: PortfolioBaseline | None) -> None:
+        self._baseline = baseline
+
+    def portfolio_baseline(self) -> PortfolioBaseline | None:
+        return self._baseline
 
     @property
     def currency(self) -> Currency:
