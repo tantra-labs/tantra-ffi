@@ -13,6 +13,8 @@ crate-type = ["cdylib", "lib"]
 [dependencies]
 tantra-core = { workspace = true }
 tantra-risk = { workspace = true }
+tantra-ledger-performance = { workspace = true }
+tantra-market-finance = { workspace = true }
 tantra-exec-paper = { workspace = true }
 tantra-runtime-api-rest = { workspace = true }
 tokio = { workspace = true }

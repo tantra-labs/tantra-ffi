@@ -4248,6 +4248,8 @@ dependencies = [
  "serde_json",
  "tantra-core",
  "tantra-exec-paper",
+ "tantra-ledger-performance",
+ "tantra-market-finance",
  "tantra-risk",
  "tantra-runtime-api-rest",
  "thiserror 1.0.69",
