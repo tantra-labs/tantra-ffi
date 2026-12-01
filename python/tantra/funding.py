@@ -68,6 +68,12 @@ class PortfolioBaseline:
 
 
 def _money(spec: Mapping[str, Any], currency: Currency) -> Money:
+    """``spec`` (wheel JSON ``{"amount", "currency"}``, e.g. ``"Inr"``) as ``currency`` Money."""
+    declared = Currency(str(spec.get("currency", currency.value)).upper())
+    if declared is not currency:
+        raise ValueError(
+            f"schedule amount is in {declared.value}, expected {currency.value}"
+        )
     return Money.from_major(Decimal(str(spec["amount"])), currency)
 
 

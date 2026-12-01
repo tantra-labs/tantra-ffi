@@ -122,3 +122,15 @@ def test_strategy_default_on_cashflow_is_noop() -> None:
 
     flow = CashFlow(datetime.date(2026, 1, 5), Money.from_major(1, INR), 1)
     assert S().on_cashflow(flow) is None
+
+
+def test_schedule_currency_must_match() -> None:
+    schedule = {
+        "initial_capital": {"amount": "1000", "currency": "Usd"},
+        "periodic_amount": {"amount": "1000", "currency": "Usd"},
+        "cadence": {"kind": "monthly_ist_day", "day": 5},
+        "installments": 2,
+        "start_date_ist": "2026-01-05",
+    }
+    with pytest.raises(ValueError, match="USD"):
+        cashflows_from_schedule(schedule)
