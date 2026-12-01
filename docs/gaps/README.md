@@ -19,7 +19,6 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0009](0009-strategy-runner-placeholder.md) | `StrategyRunner` GIL-free batch is a placeholder checksum | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0012](0012-expose-cashflow-backtest-and-dossier-schemas-in-wheel.md) | Python wheel lacks `ResearchDossier`, `CashFlowSchedule`, `XIRR`, and `/api/v2/{portfolios,research/dossiers}` bindings | high feature/dedup | open — [plan 0006](../plans/0006-python-sdk-research-dossier-cashflow-and-mcp-client.md) |
 
 ## Closed Gaps
 
@@ -27,6 +26,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 |---|-------|-----------|
 | 0001 | `tantra` CLI `backtest` is a stub; `serve`/`stub` subcommands are placeholders | Implemented 2026-11-14 (task T9.1): real `backtest` via `tantra.strategy.run`; `serve`/`stub` removed per gap-tracking §4 |
 | 0002 | Unused `tantra-market-{finance,feed,store}` workspace deps (declared, nothing consumes them) | Removed 2026-11-13 (root plan 0003 Phase 4 / task T0.5) |
+| 0012 | Python wheel lacked `ResearchDossier` / `CashFlowSchedule` / `XIRR` schemas, research-math bindings and `/api/v2/{portfolios,research/dossiers}` client methods | Closed 2026-12-01 (plan 0006): `5e16d0a` (v12 research contracts in `domain_schema.json`/`openapi.json`), `d12e19f` (`Client` portfolio/impact/dossier/cash-flow-backtest methods), `de8911c` (native `tantra.research`: `xirr`, `IndiaFeeSchedule` fees, `calculate_position_size`, options-suitability and concentration gates, dossier/schedule validation); upstream `tantra-risk` `6b0a984` (concentration maps as JSON entry lists). `multi_period_cashflow_optimize` binding blocked on tantra-ledger gap 0026; typed response models on tantra-runtime gap 0023. |
 
 ## Related
 
