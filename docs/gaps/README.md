@@ -19,6 +19,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0009](0009-strategy-runner-placeholder.md) | `StrategyRunner` GIL-free batch is a placeholder checksum | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
+| [0013](0013-wheel-strategy-cashflow-and-portfolio-baseline-hooks.md) | Wheel `Strategy` has no `on_cashflow` hook, deposit schedule, or portfolio baseline | medium missing-capability | open — consumer `tantra-strategies` plan 0007 / gap 0020 (root plan 0024) |
 
 ## Closed Gaps
 
