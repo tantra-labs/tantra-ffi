@@ -4290,14 +4290,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tantra-ffi"
-version = "0.1.0"
-dependencies = [
- "tantra-ffi-codegen",
- "tantra-ffi-py",
-]
-
-[[package]]
 name = "tantra-ffi-codegen"
 version = "0.1.0"
 dependencies = [
@@ -4564,6 +4556,7 @@ dependencies = [
  "sqlx",
  "tantra-agent-core",
  "tantra-core",
+ "tantra-exec-core",
  "tantra-ledger",
  "thiserror 1.0.69",
  "tokio",

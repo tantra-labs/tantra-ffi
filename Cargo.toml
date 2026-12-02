@@ -1,7 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/tantra-ffi",
   "crates/tantra-ffi-codegen",
   "crates/tantra-ffi-py",
 ]
@@ -27,8 +26,6 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 axum = "0.7"
 tower = { version = "0.4", features = ["util"] }
 http = "1"
-# Facade of this workspace (repo-named convention, root plan 0003 Phase 4).
-tantra-ffi = { path = "crates/tantra-ffi" }
 tantra-ffi-codegen = { path = "crates/tantra-ffi-codegen" }
 tantra-ffi-py = { path = "crates/tantra-ffi-py" }
 
