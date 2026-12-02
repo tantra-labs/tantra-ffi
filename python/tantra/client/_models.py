@@ -10,6 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Literal, TypedDict
 
+AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
 ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "bad_gateway"]
 HedgeLegSideDto = Literal["buy", "sell"]
@@ -18,6 +19,7 @@ HedgeStructureKindDto = Literal["unhedged", "bull_call_spread", "bear_put_spread
 HintSeverityDto = Literal["info", "positive", "warning", "critical"]
 InstrumentKind = Literal["equity", "etf", "bond", "ipo", "future", "option", "fx", "index", "mutual_fund", "other"]
 LayoutDocument = Any
+LegValueProvenance = Literal["quoted", "derived", "modelled"]
 LoopEntryTriggerMode = Literal["auto", "zone_touch_close", "rejection_wick", "orb_breakout"]
 LoopExpiryHorizon = Literal["day", "weekly", "monthly", "commodity_cycle"]
 LoopSessionPreset = Literal["nse_equity_fno", "nse_sep2025_expiry", "mcx_commodity", "fx_session", "daily_monthly", "weekly_quarter", "monthly_year"]
@@ -40,6 +42,7 @@ ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
 RiskRefusal = Any
 RollBasisMode = Literal["gross_spot", "include_roll_basis", "net_after_spread_and_costs"]
 SignalDirectionDto = Literal["long", "short"]
+SpotSource = Literal["latest_quote", "last_bar_close", "median_strike_anchor"]
 StopKindDto = Literal["initial", "trailing", "breakeven", "target"]
 StreakDirection = Literal["positive", "negative"]
 StudyAssetClass = Literal["index", "fno_stock", "etf", "equity", "forex", "commodity"]
@@ -928,17 +931,19 @@ class OptionLegSnapshotDto(TypedDict, total=False):
     ask: str | None
     bid: str | None
     contract_symbol: str
-    delta: str
-    gamma: str
+    delta: str | None
+    gamma: str | None
     iv_pct: str
+    iv_source: LegValueProvenance
     live_quoted: bool
     ltp: str
-    ltp_change_pct: str
-    oi: str
-    oi_change_pct: str
-    theta: str
-    vega: str
-    volume: str
+    ltp_change_pct: str | None
+    ltp_source: LegValueProvenance
+    oi: str | None
+    oi_change_pct: str | None
+    theta: str | None
+    vega: str | None
+    volume: str | None
 
 
 class OptionLegSpec(TypedDict, total=False):
@@ -961,22 +966,24 @@ class OptionsChainResponse(TypedDict, total=False):
 
     active_expiry: str
     atm_iv_pct: str
+    atm_iv_source: AtmIvSource
     atm_strike: str
     availability_note: str
     currency: str
     expiries: list[OptionExpiryDto]
     instrument_id: str
-    iv_percentile: str
-    iv_percentile_regime: str
+    iv_percentile: str | None
+    iv_percentile_regime: str | None
     live_contract_count: int
     lot_size: str
-    max_pain_strike: str
-    pcr: str
+    max_pain_strike: str | None
+    pcr: str | None
     rows: list[OptionChainRowDto]
     source: OptionChainSource
-    spot_change: str
-    spot_change_pct: str
+    spot_change: str | None
+    spot_change_pct: str | None
     spot_price: str
+    spot_source: SpotSource
 
 
 class OrbBacktestResult(TypedDict, total=False):
