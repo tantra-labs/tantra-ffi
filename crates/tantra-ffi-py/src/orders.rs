@@ -166,7 +166,7 @@ impl OrderRequest {
 
     #[getter]
     fn algo_id(&self) -> &str {
-        &self.inner.algo_id
+        self.inner.algo_id.as_str()
     }
 
     #[getter]
@@ -187,7 +187,7 @@ impl OrderRequest {
             None => dict.set_item("limit_price", "")?,
         }
         dict.set_item("tif", self.tif())?;
-        dict.set_item("algo_id", &self.inner.algo_id)?;
+        dict.set_item("algo_id", self.inner.algo_id.as_str())?;
         dict.set_item("tag", self.inner.tag.clone().unwrap_or_default())?;
         Ok(dict.into_any())
     }
@@ -343,7 +343,7 @@ impl FillReport {
 
     #[getter]
     fn algo_id(&self) -> &str {
-        &self.inner.algo_id
+        self.inner.algo_id.as_str()
     }
 
     #[getter]
@@ -361,7 +361,7 @@ impl FillReport {
         dict.set_item("side", side_code(self.inner.side))?;
         dict.set_item("price", self.inner.price.value().to_string())?;
         dict.set_item("quantity", self.inner.quantity.value().to_string())?;
-        dict.set_item("algo_id", &self.inner.algo_id)?;
+        dict.set_item("algo_id", self.inner.algo_id.as_str())?;
         dict.set_item("timestamp", self.inner.timestamp.to_rfc3339())?;
         Ok(dict.into_any())
     }
@@ -415,7 +415,7 @@ impl OrderEvent {
                 dict.set_item("side", side_code(fill.side))?;
                 dict.set_item("price", fill.price.value().to_string())?;
                 dict.set_item("quantity", fill.quantity.value().to_string())?;
-                dict.set_item("algo_id", &fill.algo_id)?;
+                dict.set_item("algo_id", fill.algo_id.as_str())?;
                 dict.set_item("timestamp", fill.timestamp.to_rfc3339())?;
             }
             tantra_core::OrderEvent::Rejected { order_id, reason } => {
