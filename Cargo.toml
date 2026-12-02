@@ -19,7 +19,7 @@ tantra-core = { path = "../tantra-core" }
 tantra-risk = { path = "../tantra-risk" }
 tantra-exec-paper = { path = "../tantra-exec/crates/tantra-exec-paper" }
 # Research math bound into the wheel (plan 0006 / gap 0012).
-tantra-ledger-performance = { path = "../tantra-ledger/crates/tantra-ledger-performance" }
+tantra-ledger = { path = "../tantra-ledger/crates/tantra-ledger" }
 tantra-market-finance = { path = "../tantra-market/crates/tantra-market-finance" }
 # In-process runtime (Client.inproc, root design 0006 6.8).
 tantra-runtime-api-rest = { path = "../tantra-runtime/crates/tantra-runtime-api-rest" }

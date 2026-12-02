@@ -64,7 +64,7 @@ fn xirr<'py>(
         Money::new(pydecimal_to_decimal(&terminal.1)?, cur),
     );
     let rate = py
-        .detach(move || tantra_ledger_performance::xirr(&parsed, term))
+        .detach(move || tantra_ledger::performance::xirr(&parsed, term))
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
     decimal_to_pydecimal(py, rate)
 }
