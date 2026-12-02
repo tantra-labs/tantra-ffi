@@ -12,7 +12,9 @@ from typing import Any, Literal, TypedDict
 
 AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
+Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
 ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "bad_gateway"]
+Exchange = Literal["NSE", "BSE", "NFO", "MCX", "CDS"]
 HedgeLegSideDto = Literal["buy", "sell"]
 HedgeOptionKindDto = Literal["spot", "future", "call", "put"]
 HedgeStructureKindDto = Literal["unhedged", "bull_call_spread", "bear_put_spread", "bull_put_credit_spread", "bear_call_credit_spread", "zone_iron_condor", "protective_collar", "calendar_roll"]
@@ -38,8 +40,10 @@ PeriodScheduleKind = Literal["weekly_expiry", "week_plus_one", "monthly_expiry",
 Price = str
 PriceType = Literal["last", "bid", "ask", "open", "high", "low"]
 Quantity = str
+ReferenceField = Literal["price_band", "reference_price", "freeze_limit", "total_equity", "sector_classification"]
 ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
 RiskRefusal = Any
+RiskStrictness = Literal["fail_closed", "permissive"]
 RollBasisMode = Literal["gross_spot", "include_roll_basis", "net_after_spread_and_costs"]
 SignalDirectionDto = Literal["long", "short"]
 SpotSource = Literal["latest_quote", "last_bar_close", "median_strike_anchor"]
@@ -48,6 +52,7 @@ StreakDirection = Literal["positive", "negative"]
 StudyAssetClass = Literal["index", "fno_stock", "etf", "equity", "forex", "commodity"]
 StudyEventKind = Literal["buyback", "earnings", "macro", "fno_rebalance"]
 SubCycleKind = Literal["current", "plus_one"]
+SuitabilityReasonCode = Literal["insufficient_capital", "margin_exceeds_capital", "lot_cost_exceeds_capital", "fee_drag_excessive", "max_loss_exceeds_budget", "breakeven_beyond_expected_move", "theta_decay_excessive", "illiquid_contract", "undefined_risk", "reference_data_unavailable"]
 TimeInForce = Literal["DAY", "IOC", "GTC"]
 TradingState = Literal["active", "reducing", "halted"]
 VolatilityRegime = Literal["low", "normal", "elevated"]
@@ -566,6 +571,17 @@ class ExpiryHedgeResponse(TypedDict, total=False):
     symbol: str
 
 
+class FeeBreakdown(TypedDict, total=False):
+    """Itemized Indian equity/F&O transaction cost breakdown for a single fill."""
+
+    brokerage: Money
+    exchange_charges: Money
+    gst: Money
+    sebi_charges: Money
+    stamp_duty: Money
+    stt: Money
+
+
 class ForecastHorizonStep(TypedDict, total=False):
     """Forward quantile step for Tab 11 (`Forecasting`)."""
 
@@ -732,7 +748,7 @@ class HintMetricDto(TypedDict, total=False):
 class Instrument(TypedDict, total=False):
     """The reference-data read model (`GET /instruments`)."""
 
-    currency: Any
+    currency: Currency
     id: InstrumentId
     kind: InstrumentKind
     lot_size: str
@@ -742,7 +758,7 @@ class Instrument(TypedDict, total=False):
 class InstrumentId(TypedDict, total=False):
     """Canonical instrument identifier across all feeds and brokers."""
 
-    exchange: Any
+    exchange: Exchange
     isin: str | None
     symbol: str
     token: str | None
@@ -904,6 +920,13 @@ class ModulesResponse(TypedDict, total=False):
     modules: dict[str, Any]
 
 
+class Money(TypedDict, total=False):
+    """Explicit monetary amount with currency."""
+
+    amount: str
+    currency: Currency
+
+
 class OptionChainRowDto(TypedDict, total=False):
     """Symmetrical Call + Strike + Put row for an option chain table."""
 
@@ -1025,6 +1048,13 @@ class OrbTradeRow(TypedDict, total=False):
     net_return_pct: str
     or_high: str
     or_low: str
+
+
+class OrderRateLimit(TypedDict, total=False):
+    """Rate limit: maximum number of approved orders in an event-time window."""
+
+    max_orders: int
+    window_ms: int
 
 
 class OutlierAnalysis(TypedDict, total=False):
@@ -1149,7 +1179,7 @@ class PortfolioAccount(TypedDict, total=False):
 
     account_id: str
     cash: str
-    currency: Any
+    currency: Currency
     equity: str
     positions_value: str
 
@@ -1184,6 +1214,16 @@ class Position(TypedDict, total=False):
     quantity: str
     realized_pnl: str
     unrealized_pnl: str
+
+
+class PriceBand(TypedDict, total=False):
+    """Daily scrip-wise or index circuit limit / price band."""
+
+    as_of: str | None
+    band_pct: str | None
+    lower: str
+    reference_price: str
+    upper: str
 
 
 class ProbabilityLevelRow(TypedDict, total=False):
@@ -1300,7 +1340,7 @@ class RiskLimits(TypedDict, total=False):
     max_reference_age_ms: int | None
     order_rate_limit: Any
     price_collar_bps: int | None
-    strictness: Any
+    strictness: RiskStrictness
 
 
 class RollingFiveDayAnalysis(TypedDict, total=False):
@@ -1616,6 +1656,13 @@ class StrikeLabRow(TypedDict, total=False):
     strike: str
 
 
+class SuitabilityReason(TypedDict, total=False):
+    """A reason with human-readable detail."""
+
+    code: SuitabilityReasonCode
+    detail: str
+
+
 class SweepCandidateResultDto(TypedDict, total=False):
     """One candidate parameter configuration scored on IS (70%), OOS (30%), Full, WFE & DSR."""
 
@@ -1642,6 +1689,14 @@ class SweepKpiDeltaDto(TypedDict, total=False):
     win_rate_pct_delta: str
 
 
+class TraceContext(TypedDict, total=False):
+    """Zero-dependency W3C trace context carrier."""
+
+    span_id: list[int]
+    trace_flags: int
+    trace_id: list[int]
+
+
 class Trade(TypedDict, total=False):
     """The trade read model (`GET /trades` and the journal fill records): one realized execution."""
 
@@ -1650,7 +1705,7 @@ class Trade(TypedDict, total=False):
     client_id: str | None
     client_order_id: str
     correlation_id: str | None
-    fee: Any
+    fee: Money
     fee_breakdown: Any
     fill_id: str
     instrument_id: InstrumentId
@@ -1673,6 +1728,13 @@ class TradeConnectorRayDto(TypedDict, total=False):
     stopped_out: bool
     to_index: int
     to_price: str
+
+
+class Watchlist(TypedDict, total=False):
+    """One named watchlist, keyed by its own stable id in `Profile.watchlists`."""
+
+    instrument_ids: list[str]
+    name: str
 
 
 class ZoneBandDto(TypedDict, total=False):
