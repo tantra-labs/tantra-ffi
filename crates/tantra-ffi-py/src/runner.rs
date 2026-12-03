@@ -38,7 +38,10 @@ fn deadline_from(timeout_s: Option<f64>) -> PyResult<Option<Instant>> {
             let d = Duration::try_from_secs_f64(t).map_err(|_| {
                 PyValueError::new_err("timeout_s must be a finite, non-negative number")
             })?;
-            Ok(Some(Instant::now() + d))
+            Instant::now()
+                .checked_add(d)
+                .map(Some)
+                .ok_or_else(|| PyValueError::new_err("timeout_s is too large"))
         }
     }
 }
@@ -202,6 +205,11 @@ impl StrategyRunner {
 
         // 2. Simulated fill price: limit price, else the explicit fill_price.
         let fill_price = match core.order_type.limit_price() {
+            Some(_) if fill_price.is_some_and(|p| !p.is_none()) => {
+                return Err(PyValueError::new_err(
+                    "fill_price is only for market orders; limit orders fill at their limit price",
+                ));
+            }
             Some(p) => p,
             None => match fill_price {
                 Some(p) if !p.is_none() => price_from_any(p)?,

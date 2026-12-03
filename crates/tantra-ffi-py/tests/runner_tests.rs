@@ -272,3 +272,30 @@ fn submit_order_requires_timestamp() {
     })
     .unwrap();
 }
+
+#[test]
+fn limit_order_rejects_fill_price_and_huge_timeout() {
+    Python::attach(|py| -> PyResult<()> {
+        let m = module(py)?;
+        let strategy = make_strategy(py, COUNTING_STRATEGY)?;
+        let runner = m
+            .getattr("StrategyRunner")?
+            .call1((strategy, "momentum-alpha-v1"))?;
+        runner.call_method1("register_algo", ("momentum-alpha-v1",))?;
+
+        let err = runner
+            .call_method1(
+                "submit_order",
+                (limit_order(py, &m, "2450.75")?, TS, decimal(py, "2400")?),
+            )
+            .expect_err("fill_price on a limit order must fail");
+        assert!(err.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+
+        let err = runner
+            .call_method1("run_bars", (Vec::<Bound<'_, PyAny>>::new(), 1.5e19_f64))
+            .expect_err("an overflowing timeout must fail cleanly");
+        assert!(err.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        Ok(())
+    })
+    .unwrap();
+}

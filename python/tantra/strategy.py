@@ -204,6 +204,9 @@ def run(strategy: Strategy, bars, *, algo_id: str = "default-algo", on_start: bo
             strategy._refusals += 1
             raise
         strategy._orders_filled += 1
+    # Release the run's buffers (they hold every bar) once flushed.
+    strategy._pending_orders = []
+    strategy._bar_marks = []
     return BacktestResult(
         bars_processed=bars_processed,
         orders_filled=strategy._orders_filled,
