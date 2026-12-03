@@ -16,7 +16,14 @@ pub(crate) fn conversion_err(msg: impl std::fmt::Display) -> PyErr {
 /// The message embeds the machine-readable `rule` so Python callers can switch
 /// on it: `"rule=<rule>: <display>"`.
 pub(crate) fn risk_refused(refusal: &RiskRefusal) -> PyErr {
-    crate::RiskRefused::new_err(format!("rule={}: {}", refusal.rule(), refusal))
+    let err = crate::RiskRefused::new_err(format!("rule={}: {}", refusal.rule(), refusal));
+    pyo3::Python::attach(|py| {
+        // Best effort: expose the machine-readable rule as `.rule`; the
+        // message keeps the `rule=` prefix either way.
+        let _ =
+            pyo3::prelude::PyAnyMethods::setattr(err.value(py).as_any(), "rule", refusal.rule());
+    });
+    err
 }
 
 /// Chrono `DateTime<Utc>` parsing errors surface as `ConversionError`.

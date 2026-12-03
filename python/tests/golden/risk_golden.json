@@ -1,0 +1,189 @@
+[
+  {
+    "name": "registered_algo_buy_passes",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "approved": true,
+    "rule": null
+  },
+  {
+    "name": "unregistered_algo_refused",
+    "setup": [],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "approved": false,
+    "rule": "algo_not_registered"
+  },
+  {
+    "name": "other_algo_unregistered_refused",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-2"
+    },
+    "approved": false,
+    "rule": "algo_not_registered"
+  },
+  {
+    "name": "global_halt_refuses",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      },
+      {
+        "op": "halt_global"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "approved": false,
+    "rule": "global_halt"
+  },
+  {
+    "name": "reduce_only_buy_refused",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      },
+      {
+        "op": "set_reduce_only"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "approved": false,
+    "rule": "reduce_only_violation"
+  },
+  {
+    "name": "reduce_only_sell_passes",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      },
+      {
+        "op": "set_reduce_only"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "SELL",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "approved": true,
+    "rule": null
+  },
+  {
+    "name": "price_band_inside_passes",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      },
+      {
+        "op": "price_band",
+        "symbol": "NSE:RELIANCE",
+        "lower": "2400.00",
+        "upper": "2500.00",
+        "reference": "2450.00"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "approved": true,
+    "rule": null
+  },
+  {
+    "name": "price_band_above_refused",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      },
+      {
+        "op": "price_band",
+        "symbol": "NSE:RELIANCE",
+        "lower": "2400.00",
+        "upper": "2500.00",
+        "reference": "2450.00"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "limit_price": "2600.00",
+      "algo_id": "algo-1"
+    },
+    "approved": false,
+    "rule": "price_band_violation"
+  },
+  {
+    "name": "price_band_below_refused",
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      },
+      {
+        "op": "price_band",
+        "symbol": "NSE:RELIANCE",
+        "lower": "2400.00",
+        "upper": "2500.00",
+        "reference": "2450.00"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "SELL",
+      "quantity": "10",
+      "limit_price": "2300.00",
+      "algo_id": "algo-1"
+    },
+    "approved": false,
+    "rule": "price_band_violation"
+  }
+]

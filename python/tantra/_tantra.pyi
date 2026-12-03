@@ -8,7 +8,9 @@ __version__: str
 SCHEMA_VERSION: int
 API_VERSION: str
 
-class RiskRefused(Exception): ...
+class RiskRefused(Exception):
+    rule: str
+
 class ConversionError(Exception): ...
 
 class Price:

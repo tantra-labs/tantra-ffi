@@ -4560,6 +4560,7 @@ dependencies = [
  "tantra-core",
  "tantra-exec-core",
  "tantra-ledger",
+ "tantra-risk",
  "thiserror 1.0.69",
  "tokio",
  "tracing",

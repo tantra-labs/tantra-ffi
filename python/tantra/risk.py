@@ -2,22 +2,17 @@
 
 A thin face on the Rust risk gate: the authoritative engine is ``tantra-risk``
 (SEBI algo ids, the order-to-trade ratio breaker, price bands, freeze limits,
-kill switches). The wheel ships no compiled risk engine (gap
-0006-tantra-wheel-kernel-domain-surface), so the native ``RiskEngine`` /
-``RiskLimits`` / ``TradingState`` / ``RiskStage`` / ``Command`` types are
-absent: every access raises ``RuntimeError`` from :func:`_native_attr` and the
-probing callers fall back to the pure-Python rules below.
+kill switches). The compiled :class:`RiskEngine` ships in the wheel (gap
+0003, narrowed); ``RiskLimits`` / ``TradingState`` / ``RiskStage`` /
+``Command`` / ``RiskDecision`` remain unbound: every access raises
+``RuntimeError`` from :func:`_native_attr` and the probing callers fall back to
+the pure-Python rules below.
 
-* :class:`RiskLimits`: per-run limits (``max_notional``, ``order_rate``);
-  :meth:`RiskLimits.from_dict` is the one parser of the ``[risk]`` config
-  table (unknown keys are refused).
-* :class:`RiskEngine`: the gate itself — ``check_order(order)`` raises
-  :class:`RiskRefusalError` when the gate refuses an order.
-* :class:`RiskStage`: ``check(order)`` answers with a :class:`RiskDecision`
-  (``approved``, ``code``, ``rule``, ``context``) instead of raising.
-* :class:`TradingState`: ``ACTIVE`` / ``REDUCING`` / ``HALTED``; ``str()`` is the wire spelling.
-* :class:`Command`: the operator command a live shell accepts — ``Command.stop()`` and
-  ``Command.state(TradingState.REDUCING)``.
+* :class:`RiskEngine`: the native gate. ``check_order(order, ts_iso=None)``
+  raises :class:`RiskRefusedError` (machine-readable code on ``.rule``). One
+  engine per process (root ADR 0008); the caller registers algos explicitly.
+* :func:`check_order`: ``check_order(engine, order, now)``; never registers an
+  algo on its own.
 * :func:`limits_from_config`: reads ``[risk]`` from a run's parsed TOML table.
 """
 # wheel surface (T13): pure-Python pre-trade checks (was tantra_examples._kernel.risk).
@@ -30,11 +25,12 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import tantra
+from tantra._tantra import RiskEngine
+from tantra._tantra import RiskRefused as RiskRefusedError
 
 if TYPE_CHECKING:
     Command: Any
     RiskDecision: Any
-    RiskEngine: Any
     RiskLimits: Any
     RiskStage: Any
     TradingState: Any
@@ -47,6 +43,7 @@ __all__ = [
     "RiskLimits",
     "RiskRefusal",
     "RiskRefused",
+    "RiskRefusedError",
     "RiskStage",
     "TradingState",
     "check_order",
@@ -57,7 +54,6 @@ _NATIVE = frozenset(
     {
         "Command",
         "RiskDecision",
-        "RiskEngine",
         "RiskLimits",
         "RiskStage",
         "TradingState",
@@ -82,6 +78,8 @@ def _native_attr(name: str) -> Any:
         return tantra.SCHEMA_VERSION
     if name == "API_VERSION":
         return tantra.API_VERSION
+    if name == "RiskEngine":
+        return RiskEngine
     raise RuntimeError(
         "the tantra wheel ships no compiled risk engine; see "
         "tantra-ffi/docs/plans/0002-tantra-wheel-domain-harness-surface.md"
@@ -109,16 +107,14 @@ def limits_from_config(config: Mapping[str, Any]) -> Any:
     return _native_attr("RiskLimits").from_dict({} if table is None else dict(table))
 
 
-def check_order(order: Any, now: Any = None) -> None:
-    """Check one order against the gate.
+def check_order(engine: RiskEngine, order: Any, now: str | None = None) -> None:
+    """Check one order against ``engine``.
 
-    Raises :class:`RuntimeError` when the wheel ships no compiled risk engine
-    (gap 0006): the refusal carries the missing-surface reason. The live gate
-    raised ``RiskRefusalError`` with the stable rule code (``sebi_otr_breach``,
-    ``price_band_violation``, ...) and the refusal as JSON.
+    Raises :class:`RiskRefusedError` (rule code on ``.rule``) when the gate
+    refuses. The caller owns the engine (one per process, root ADR 0008) and
+    registers algos explicitly; this never registers one, and Python never
+    falls back to float rules.
     """
-    engine = _native_attr("RiskEngine")()
-    engine.register_algo(getattr(order, "algo_id", ""))
     engine.check_order(order, now)
 
 

@@ -9,10 +9,12 @@ from decimal import Decimal
 import pytest
 import tantra
 import tantra.risk
+from tantra import _tantra
 from tantra.risk import (
     OrderRejected,
     RiskRefusal,
     RiskRefused,
+    RiskRefusedError,
     _native_attr,
     check_order,
     check_state,
@@ -29,14 +31,13 @@ def test_native_attr_schema_version() -> None:
     assert _native_attr("SCHEMA_VERSION") == tantra.SCHEMA_VERSION
 
 
-def test_native_attr_compiled_engine_raises() -> None:
-    with pytest.raises(RuntimeError):
-        _native_attr("RiskEngine")
+def test_native_attr_compiled_engine_is_native() -> None:
+    assert _native_attr("RiskEngine") is _tantra.RiskEngine
 
 
 def test_lazy_native_import_raises_runtime_error() -> None:
     with pytest.raises(RuntimeError):
-        from tantra.risk import RiskLimits  # noqa: F401
+        from tantra.risk import RiskStage  # noqa: F401
 
 
 def test_refusal_dataclasses_constructible() -> None:
@@ -130,7 +131,26 @@ def test_limits_from_config_without_stub_raises() -> None:
         limits_from_config({"risk": {"max_notional": "5000"}})
 
 
-def test_check_order_raises_no_compiled_engine() -> None:
-    with pytest.raises(RuntimeError) as excinfo:
-        check_order(object())
-    assert "no compiled" in str(excinfo.value)
+def _order() -> "_tantra.OrderRequest":
+    return _tantra.OrderRequest(
+        _tantra.InstrumentId.from_str("NSE:RELIANCE"),
+        _tantra.OrderSide("BUY"),
+        "LIMIT",
+        "10",
+        "algo-1",
+        limit_price="2450.00",
+    )
+
+
+def test_check_order_refuses_unregistered_algo() -> None:
+    engine = _tantra.RiskEngine()
+    with pytest.raises(RiskRefusedError) as excinfo:
+        check_order(engine, _order())
+    assert excinfo.value.rule
+    assert not engine.is_algo_registered("algo-1")
+
+
+def test_check_order_passes_once_registered() -> None:
+    engine = _tantra.RiskEngine()
+    engine.register_algo("algo-1")
+    check_order(engine, _order())
