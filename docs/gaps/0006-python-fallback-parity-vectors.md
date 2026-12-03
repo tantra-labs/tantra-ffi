@@ -1,10 +1,16 @@
 # 0006 — Pure-Python copies of Rust domain logic without parity vectors
 
-**Status**: open
+**Status**: open (narrowed 2026-12-03)
 **Filed**: 2026-11-23 — workspace design review (root plan 0021) · **Kind**: duplication · **Severity**: high
 **Plan**: [0005](../plans/0005-design-review-2026-11.md)
 
+## Done
+
+- Risk module parity: native facade plus golden vectors (`fac0343`, root gap 0013).
+
 ## What's stubbed or hardcoded
+
+Remaining modules without parity vectors: position/portfolio, sizing, options, indicators, metrics, quant. The risk golden table also lacks freeze-limit and OTR cases.
 
 The wheel ships second implementations of Rust domain logic (full table in plan 0005 §1):
 
@@ -23,7 +29,7 @@ Per module choose one of:
 1. Bind the Rust engine through PyO3 and keep the Python class as a thin facade (position/portfolio, risk, sizing, options pricing, quant allocation, indicators), or
 2. Generate golden vectors from the owning Rust crate into `python/tests/golden/*.json` and assert the Python fallback against them with `hypothesis`.
 
-Order: risk ([0003](0003-python-risk-never-uses-native-engine.md)), position/portfolio, sizing, options, indicators, metrics, quant. Add a CI job that regenerates the vectors from the Rust crates and fails on diff.
+Order: (risk done), position/portfolio, sizing, options, indicators, metrics, quant. Add a CI job that regenerates the vectors from the Rust crates and fails on diff.
 
 **Verification**: `pytest -q python/tests/test_*_parity.py`; vectors produced by `cargo test -p <crate> --test golden_export --profile prod`; `ruff check .`, `mypy --strict python/tantra`.
 
