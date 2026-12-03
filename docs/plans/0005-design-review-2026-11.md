@@ -21,7 +21,7 @@ Non-goals: the cross-repo model unification (Product/Position enums, root gap 00
 | [0006](../gaps/0006-python-fallback-parity-vectors.md) | Pure-Python copies of Rust logic without parity vectors | duplication | high |
 | [0007](../gaps/0007-typed-python-exceptions.md) | Stringly-typed refusals, flat exception hierarchy | design-flaw | medium |
 | [0008](../gaps/0008-arrow-decimal-rescale.md) | Arrow decimal export truncates; micros-only timestamps | design-flaw | medium |
-| [0009](../gaps/0009-strategy-runner-placeholder.md) | `StrategyRunner` placeholder checksum, no deadline | design-flaw | medium |
+| ~~0009~~ (closed `3b4511b`) | `StrategyRunner` placeholder checksum, no deadline | design-flaw | medium |
 | [0010](../gaps/0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow/re-entrancy under `py.detach` | design-flaw | medium |
 | [0011](../gaps/0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | design-flaw | medium |
 
@@ -65,7 +65,7 @@ Plan-only items (no standalone gap doc):
 2. [0004](../gaps/0004-stub-and-codegen-drift-gate.md) — stub introspection or enumeration test, `git diff --exit-code` codegen step, vendored OpenAPI.
 3. [0006](../gaps/0006-python-fallback-parity-vectors.md) — per module: bind or add Rust-generated golden vectors (order: risk, position/portfolio, sizing, options, indicators, metrics, quant).
 4. [0010](../gaps/0010-pyclass-borrow-under-detach.md) — `frozen` pyclasses with interior locks; threaded kill-switch test.
-5. [0009](../gaps/0009-strategy-runner-placeholder.md) — typed `run_bars` result, explicit clock, deadline/cancellation.
+5. ~~0009~~ (closed `3b4511b`) — typed `run_bars` result, explicit clock, deadline/cancellation.
 6. R1 — pick native pyclasses as the storage type; make Python dataclasses thin aliases/subclasses; add conversion tests (follows root 0019 P4.5).
 7. R3 — lazy `__getattr__` imports for heavy submodules; propose moving `adapters/` and `store.py`/`coverage.py` to their L6 repos (plans owned there); check with `python -X importtime`.
 

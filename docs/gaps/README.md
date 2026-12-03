@@ -16,7 +16,6 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0006](0006-python-fallback-parity-vectors.md) | Pure-Python copies of Rust domain logic without parity vectors | high duplication | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0007](0007-typed-python-exceptions.md) | Stringly-typed risk refusals and flat exception hierarchy | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0008](0008-arrow-decimal-rescale.md) | Arrow decimal export truncates silently; micros-only timestamps | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0009](0009-strategy-runner-placeholder.md) | `StrategyRunner` GIL-free batch is a placeholder checksum | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 
@@ -24,6 +23,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 
 | # | Title | Closed In |
 |---|-------|-----------|
+| 0009 | `StrategyRunner` "GIL-free batch" was a placeholder checksum; market orders filled at zero — `3b4511b` + `2d5d9b3` (2026-12-03): `run_bars`/`run_ticks` return `RunSummary(processed)`, callbacks resolved once (missing `on_bar` fails fast), per-item `check_signals` + `timeout_s` deadline, `ts_iso` required, market orders need `fill_price`, `tantra.run()` stamps buffered orders with their bar's timestamp/close. Root gap 0012. |
 | 0013 | Wheel `Strategy` had no `on_cashflow` hook, deposit schedule, or portfolio baseline — `tantra.funding` (`CashFlow`, `PortfolioBaseline`, `cashflows_from_schedule`), `Strategy.on_cashflow`, `LedgerContext.deposit`/`portfolio_baseline`, `NextOpenExecution.deposit_cash`; runner in tantra-examples `72f5248` | `e609f07` (2026-12-01) |
 | 0001 | `tantra` CLI `backtest` is a stub; `serve`/`stub` subcommands are placeholders | Implemented 2026-11-14 (task T9.1): real `backtest` via `tantra.strategy.run`; `serve`/`stub` removed per gap-tracking §4 |
 | 0002 | Unused `tantra-market-{finance,feed,store}` workspace deps (declared, nothing consumes them) | Removed 2026-11-13 (root plan 0003 Phase 4 / task T0.5) |

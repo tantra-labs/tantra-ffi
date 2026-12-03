@@ -25,5 +25,5 @@ Multi-threaded Python (executors, free-threaded 3.13t) gets spurious `Already bo
 
 ## Related
 
-- [0005](0005-wheel-release-matrix.md) (free-threaded wheel), [0009](0009-strategy-runner-placeholder.md).
+- [0005](0005-wheel-release-matrix.md) (free-threaded wheel), 0009 (closed, `3b4511b`).
 - [0003](0003-python-risk-never-uses-native-engine.md) (binding more of `RiskEngine` must follow the new locking model).
