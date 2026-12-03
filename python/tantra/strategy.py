@@ -10,6 +10,7 @@ Note: the compiled ``StrategyRunner`` holds a PyO3 borrow on the strategy while
 inside a callback. Orders issued inside ``on_bar`` are therefore buffered and
 flushed by ``run()`` *after* the bars finish, when it is safe to submit.
 """
+import bisect
 import logging
 from dataclasses import dataclass
 from typing import Any, cast
@@ -78,6 +79,10 @@ class Strategy:
         self.indicators: Any = None  # set by run()
         self._in_callback = False
         self._pending_orders: list[_tantra.OrderRequest] = []
+        # (bar, index of the first order buffered during that bar) — filled by
+        # the compiled runner's ``on_bar_context`` hook so ``run()`` can stamp
+        # each buffered order with its bar's timestamp and close.
+        self._bar_marks: list[tuple[_tantra.Bar, int]] = []
         self._orders_filled = 0
         self._refusals = 0
         self._events = 0
@@ -91,6 +96,10 @@ class Strategy:
 
     def on_tick(self, tick: _tantra.Tick) -> None:
         """Called for every tick in the feed."""
+
+    def on_bar_context(self, bar: _tantra.Bar) -> None:
+        """Runner hook: marks where this bar's buffered orders start (do not override)."""
+        self._bar_marks.append((bar, len(self._pending_orders)))
 
     def on_order_event(self, event: Any) -> None:
         """Called for each order acknowledgement emitted by the runner."""
@@ -120,10 +129,15 @@ class Strategy:
 
     def _submit(self, order):
         if self._in_callback:
-            # The compiled runner borrows the strategy while run_bars/run_ticks
-            # execute, so buffer the order and let run() flush it afterwards.
+            # The driver (compiled runner or a session) owns the strategy while
+            # callbacks execute: buffer the order and let it flush afterwards.
             self._pending_orders.append(order)
             return None
+        if order.order_type == "MARKET":
+            raise ValueError(
+                "market orders need an explicit fill price; there is no "
+                "reference price outside a bar callback (use limit_price)"
+            )
         assert self._runner is not None
         try:
             ack = self._runner.submit_order(order, _tantra.now_iso())
@@ -152,10 +166,12 @@ class BacktestResult:
         )
 
 
-def run(strategy: Strategy, bars, *, algo_id: str = "default-algo", on_start: bool = True) -> BacktestResult:
+def run(strategy: Strategy, bars, *, algo_id: str = "default-algo", on_start: bool = True,
+        timeout_s: float | None = None) -> BacktestResult:
     """Run ``strategy`` over ``bars`` through the compiled ``StrategyRunner``."""
     strategy._algo_id = algo_id
     strategy._pending_orders = []
+    strategy._bar_marks = []
     strategy._orders_filled = 0
     strategy._refusals = 0
     strategy._events = 0
@@ -167,13 +183,23 @@ def run(strategy: Strategy, bars, *, algo_id: str = "default-algo", on_start: bo
         strategy.on_start()
     try:
         strategy._in_callback = True
-        bars_processed = runner.run_bars(bars)
+        summary = runner.run_bars(bars, timeout_s)
     finally:
         strategy._in_callback = False
     # Flush buffered orders now that the runner is no longer borrowed.
-    for order in strategy._pending_orders:
+    bars_processed = summary.processed
+    # Each order is stamped with the bar it was placed in: that bar's timestamp,
+    # and its close as the fill price for market orders (deterministic replay).
+    marks = strategy._bar_marks
+    starts = [start for _, start in marks]
+    for idx, order in enumerate(strategy._pending_orders):
+        pos = bisect.bisect_right(starts, idx) - 1
+        bar = marks[pos][0] if pos >= 0 else None
+        if bar is None:
+            raise ValueError("order was buffered outside a bar callback; place it from on_bar")
+        fill_price = str(bar.close) if order.order_type == "MARKET" else None
         try:
-            runner.submit_order(order, _tantra.now_iso())
+            runner.submit_order(order, bar.timestamp, fill_price)
         except _tantra.RiskRefused:
             strategy._refusals += 1
             raise

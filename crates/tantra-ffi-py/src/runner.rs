@@ -1,13 +1,19 @@
-//! GIL-safe strategy runner pyclass: `StrategyRunner` + `now_iso()`.
+//! GIL-held strategy runner pyclass: `StrategyRunner` + `RunSummary` + `now_iso()`.
 //!
 //! The runner holds the Python strategy object and a private, synchronous
 //! [`tantra_risk::RiskEngine`] that cannot be bypassed: every `submit_order`
 //! is gated, simulated-fill recorded, and dispatched back through the strategy's
-//! `on_order_event` callback with the GIL held strictly at the callback
-//! boundary. Batch `run_bars` / `run_ticks` work releases the GIL
-//! (`py.detach`) around pure-Rust aggregation and re-acquires it per callback.
+//! `on_order_event` callback.
+//!
+//! `run_bars` / `run_ticks` invoke Python callbacks per item with the GIL held;
+//! there is no GIL-free batch work (the previous placeholder checksum was
+//! removed). Each iteration checks Python signals and an optional wall-clock
+//! deadline (`timeout_s`), so a hung or interrupted strategy aborts between
+//! items. Evaluation timestamps are always explicit (`ts_iso` is required).
 
-use chrono::{DateTime, Utc};
+use std::time::{Duration, Instant};
+
+use pyo3::exceptions::{PyAttributeError, PyTimeoutError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
 
@@ -15,35 +21,107 @@ use crate::market::{Bar, Tick};
 use crate::orders::{OrderAck, OrderRequest};
 use crate::types::{InstrumentId, price_from_any};
 
-/// Resolve the evaluation timestamp: an explicit RFC3339 UTC string wins;
-/// otherwise the FFI boundary (the wall-clock owner) supplies `Utc::now()`.
-fn now_or_utc(ts_iso: Option<&str>) -> PyResult<DateTime<Utc>> {
-    match ts_iso {
-        Some(s) => crate::error::parse_utc(s),
-        None => Ok(Utc::now()),
+/// Resolve an optional attribute: `AttributeError` -> `None`, other errors propagate.
+fn optional_attr(strategy: &Bound<'_, PyAny>, name: &str) -> PyResult<Option<Py<PyAny>>> {
+    match strategy.getattr(name) {
+        Ok(v) => Ok(Some(v.unbind())),
+        Err(e) if e.is_instance_of::<PyAttributeError>(strategy.py()) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Convert an optional `timeout_s` into a deadline.
+fn deadline_from(timeout_s: Option<f64>) -> PyResult<Option<Instant>> {
+    match timeout_s {
+        None => Ok(None),
+        Some(t) => {
+            let d = Duration::try_from_secs_f64(t).map_err(|_| {
+                PyValueError::new_err("timeout_s must be a finite, non-negative number")
+            })?;
+            Ok(Some(Instant::now() + d))
+        }
+    }
+}
+
+/// Result of a `run_bars` / `run_ticks` batch.
+#[pyclass(module = "tantra._tantra", frozen)]
+pub struct RunSummary {
+    /// Number of items dispatched to the strategy.
+    #[pyo3(get)]
+    processed: usize,
+}
+
+#[pymethods]
+impl RunSummary {
+    fn __repr__(&self) -> String {
+        format!("RunSummary(processed={})", self.processed)
     }
 }
 
 /// Drives a Python strategy object through the synchronous risk gate.
 #[pyclass(module = "tantra._tantra")]
 pub struct StrategyRunner {
-    /// The Python strategy object (`on_bar` / `on_tick` / `on_order_event`).
-    strategy: Py<PyAny>,
+    on_bar: Option<Py<PyAny>>,
+    on_tick: Option<Py<PyAny>>,
+    on_order_event: Option<Py<PyAny>>,
+    on_bar_context: Option<Py<PyAny>>,
+    on_tick_context: Option<Py<PyAny>>,
     /// Synchronous, non-bypassable pre-trade gate owned by this runner.
     risk: tantra_risk::RiskEngine,
     /// The runner's SEBI algo ID (informational identity of the strategy).
     pub(crate) algo_id: String,
 }
 
+impl StrategyRunner {
+    fn run_items<'py, T: pyo3::PyClass>(
+        &self,
+        py: Python<'py>,
+        items: &[Bound<'py, T>],
+        callback: &Option<Py<PyAny>>,
+        context: &Option<Py<PyAny>>,
+        timeout_s: Option<f64>,
+        noun: &str,
+    ) -> PyResult<RunSummary> {
+        let Some(cb) = callback else {
+            return Err(PyAttributeError::new_err(format!(
+                "strategy has no on_{noun}"
+            )));
+        };
+        let deadline = deadline_from(timeout_s)?;
+        let mut processed = 0usize;
+        for item in items {
+            py.check_signals()?;
+            if let (Some(dl), Some(t)) = (deadline, timeout_s) {
+                if Instant::now() >= dl {
+                    return Err(PyTimeoutError::new_err(format!(
+                        "run_{noun}s exceeded {t}s after {processed} {noun}s"
+                    )));
+                }
+            }
+            if let Some(ctx) = context {
+                ctx.bind(py).call1((item.as_any(),))?;
+            }
+            cb.bind(py).call1((item.as_any(),))?;
+            processed += 1;
+        }
+        Ok(RunSummary { processed })
+    }
+}
+
 #[pymethods]
 impl StrategyRunner {
     #[new]
-    fn new(strategy: Py<PyAny>, algo_id: &str) -> Self {
-        Self {
-            strategy,
+    fn new(py: Python<'_>, strategy: Py<PyAny>, algo_id: &str) -> PyResult<Self> {
+        let s = strategy.bind(py);
+        Ok(Self {
+            on_bar: optional_attr(s, "on_bar")?,
+            on_tick: optional_attr(s, "on_tick")?,
+            on_order_event: optional_attr(s, "on_order_event")?,
+            on_bar_context: optional_attr(s, "on_bar_context")?,
+            on_tick_context: optional_attr(s, "on_tick_context")?,
             risk: tantra_risk::RiskEngine::default(),
             algo_id: algo_id.to_owned(),
-        }
+        })
     }
 
     /// The runner's SEBI algo ID.
@@ -96,28 +174,25 @@ impl StrategyRunner {
     }
 
     /// Gate an order through the internal risk engine (no dispatch).
-    #[pyo3(signature = (order, ts_iso=None))]
-    fn check_order(
-        &mut self,
-        order: &Bound<'_, OrderRequest>,
-        ts_iso: Option<&str>,
-    ) -> PyResult<()> {
-        let now = now_or_utc(ts_iso)?;
+    fn check_order(&mut self, order: &Bound<'_, OrderRequest>, ts_iso: &str) -> PyResult<()> {
+        let now = crate::error::parse_utc(ts_iso)?;
         self.risk
             .check_order(&order.borrow().inner, now)
             .map_err(|r| crate::error::risk_refused(&r))
     }
 
-    /// Gate, simulate a fill at the limit price, record it, ack it as FILLED,
-    /// and dispatch `on_order_event` to the Python strategy.
-    #[pyo3(signature = (order, ts_iso=None))]
+    /// Gate, simulate a fill, record it, ack it as FILLED, and dispatch
+    /// `on_order_event`. Limit orders fill at their limit price; market orders
+    /// need an explicit `fill_price` (the runner has no reference price).
+    #[pyo3(signature = (order, ts_iso, fill_price=None))]
     fn submit_order<'py>(
         &mut self,
         py: Python<'py>,
         order: &Bound<'py, OrderRequest>,
-        ts_iso: Option<&str>,
+        ts_iso: &str,
+        fill_price: Option<&Bound<'py, PyAny>>,
     ) -> PyResult<OrderAck> {
-        let now = now_or_utc(ts_iso)?;
+        let now = crate::error::parse_utc(ts_iso)?;
         let core = order.borrow().inner.clone();
 
         // 1. Synchronous pre-trade gate (non-bypassable).
@@ -125,11 +200,18 @@ impl StrategyRunner {
             .check_order(&core, now)
             .map_err(|r| crate::error::risk_refused(&r))?;
 
-        // 2. Simulated fill at the limit price (zero for market orders).
-        let fill_price = core
-            .order_type
-            .limit_price()
-            .unwrap_or(tantra_core::Price::ZERO);
+        // 2. Simulated fill price: limit price, else the explicit fill_price.
+        let fill_price = match core.order_type.limit_price() {
+            Some(p) => p,
+            None => match fill_price {
+                Some(p) if !p.is_none() => price_from_any(p)?,
+                _ => {
+                    return Err(PyValueError::new_err(
+                        "market orders need an explicit fill_price; the runner has no reference price",
+                    ));
+                }
+            },
+        };
         let fill = tantra_core::FillReport::new(
             format!("fill-{}", core.client_order_id),
             format!("order-{}", core.client_order_id),
@@ -152,70 +234,49 @@ impl StrategyRunner {
             now,
         ));
 
-        // 4. Dispatch to the Python strategy with the GIL held (callback
-        //    boundary). An exception in the strategy callback is a real error.
-        if self.strategy.bind(py).getattr("on_order_event").is_ok() {
+        // 4. Dispatch to the strategy (exceptions propagate).
+        if let Some(cb) = &self.on_order_event {
             let ack_bound = Bound::new(py, ack.clone())?;
-            self.strategy
-                .bind(py)
-                .call_method1("on_order_event", (ack_bound.as_any(),))?;
+            cb.bind(py).call1((ack_bound.as_any(),))?;
         }
 
         Ok(ack)
     }
 
-    /// Run a batch of bars: pure-Rust aggregation with the GIL released, then
-    /// `on_bar` dispatch per bar with the GIL re-acquired.
-    fn run_bars<'py>(&mut self, py: Python<'py>, bars: Vec<Bound<'py, Bar>>) -> PyResult<i64> {
-        let core_bars: Vec<tantra_core::Bar> =
-            bars.iter().map(|b| b.borrow().inner.clone()).collect();
-
-        // GIL-free Rust-side work: checksum = count of bars with positive close.
-        let checksum: i64 =
-            py.detach(move || core_bars.iter().filter(|b| b.close.is_positive()).count() as i64);
-
-        for bar in &bars {
-            if self.strategy.bind(py).getattr("on_bar").is_ok() {
-                self.strategy
-                    .bind(py)
-                    .call_method1("on_bar", (bar.as_any(),))?;
-            }
-        }
-
-        Ok(checksum)
+    /// Run a batch of bars through `on_bar` (GIL held; see module docs).
+    #[pyo3(signature = (bars, timeout_s=None))]
+    fn run_bars<'py>(
+        &self,
+        py: Python<'py>,
+        bars: Vec<Bound<'py, Bar>>,
+        timeout_s: Option<f64>,
+    ) -> PyResult<RunSummary> {
+        self.run_items(
+            py,
+            &bars,
+            &self.on_bar,
+            &self.on_bar_context,
+            timeout_s,
+            "bar",
+        )
     }
 
-    /// Run a batch of ticks: pure-Rust aggregation with the GIL released, then
-    /// `on_tick` dispatch per tick with the GIL re-acquired.
-    fn run_ticks<'py>(&mut self, py: Python<'py>, ticks: Vec<Bound<'py, Tick>>) -> PyResult<i64> {
-        let core_ticks: Vec<tantra_core::Tick> =
-            ticks.iter().map(|t| t.borrow().inner.clone()).collect();
-
-        // GIL-free Rust-side work: checksum = count of ticks with positive price.
-        let checksum: i64 = py.detach(move || {
-            core_ticks
-                .iter()
-                .filter(|t| match t {
-                    tantra_core::Tick::Ltp { price, .. } => price.is_positive(),
-                    tantra_core::Tick::Quote { last_price, .. } => {
-                        last_price.as_ref().is_some_and(|p| p.is_positive())
-                    }
-                    tantra_core::Tick::Depth { last_price, .. } => {
-                        last_price.as_ref().is_some_and(|p| p.is_positive())
-                    }
-                })
-                .count() as i64
-        });
-
-        for tick in &ticks {
-            if self.strategy.bind(py).getattr("on_tick").is_ok() {
-                self.strategy
-                    .bind(py)
-                    .call_method1("on_tick", (tick.as_any(),))?;
-            }
-        }
-
-        Ok(checksum)
+    /// Run a batch of ticks through `on_tick` (GIL held; see module docs).
+    #[pyo3(signature = (ticks, timeout_s=None))]
+    fn run_ticks<'py>(
+        &self,
+        py: Python<'py>,
+        ticks: Vec<Bound<'py, Tick>>,
+        timeout_s: Option<f64>,
+    ) -> PyResult<RunSummary> {
+        self.run_items(
+            py,
+            &ticks,
+            &self.on_tick,
+            &self.on_tick_context,
+            timeout_s,
+            "tick",
+        )
     }
 }
 
@@ -223,12 +284,13 @@ impl StrategyRunner {
 /// wall-clock owner; domain crates stay deterministic.
 #[pyfunction]
 fn now_iso() -> String {
-    Utc::now().to_rfc3339()
+    chrono::Utc::now().to_rfc3339()
 }
 
 /// Register runner classes and functions onto the module.
 pub(crate) fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<StrategyRunner>()?;
+    m.add_class::<RunSummary>()?;
     m.add_function(wrap_pyfunction!(now_iso, m)?)?;
     Ok(())
 }

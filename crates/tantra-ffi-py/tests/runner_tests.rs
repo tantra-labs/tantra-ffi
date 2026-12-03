@@ -86,10 +86,11 @@ fn run_bars_calls_strategy() {
             TS,
         ))?;
 
-        let checksum: i64 = runner
+        let processed: usize = runner
             .call_method1("run_bars", (vec![bar1, bar2],))?
+            .getattr("processed")?
             .extract()?;
-        assert_eq!(checksum, 2, "checksum counts bars with positive close");
+        assert_eq!(processed, 2, "summary counts dispatched bars");
 
         let bars: i64 = strategy.getattr("bars")?.extract()?;
         assert_eq!(bars, 2, "on_bar must fire once per bar");
@@ -122,10 +123,11 @@ fn run_ticks_calls_strategy() {
             (inst, decimal(py, "2451.00")?, decimal(py, "150")?, "", ""),
         )?;
 
-        let checksum: i64 = runner
+        let processed: usize = runner
             .call_method1("run_ticks", (vec![tick1, tick2],))?
+            .getattr("processed")?
             .extract()?;
-        assert_eq!(checksum, 2, "checksum counts ticks with positive price");
+        assert_eq!(processed, 2, "summary counts dispatched ticks");
 
         let ticks: i64 = strategy.getattr("ticks")?.extract()?;
         assert_eq!(ticks, 2, "on_tick must fire once per tick");
@@ -194,6 +196,78 @@ fn now_iso_rfc3339() {
             "timestamp must parse as RFC3339: {s}"
         );
 
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn run_bars_without_on_bar_raises_attribute_error() {
+    Python::attach(|py| -> PyResult<()> {
+        let m = module(py)?;
+        let strategy = make_strategy(py, "class SimpleStrategy:\n    pass\n")?;
+        let runner = m
+            .getattr("StrategyRunner")?
+            .call1((strategy, "momentum-alpha-v1"))?;
+        let err = runner
+            .call_method1("run_bars", (Vec::<Bound<'_, PyAny>>::new(),))
+            .expect_err("missing on_bar must raise");
+        assert!(err.is_instance_of::<pyo3::exceptions::PyAttributeError>(py));
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn market_order<'py>(py: Python<'py>, m: &Bound<'py, PyModule>) -> PyResult<Bound<'py, PyAny>> {
+    let inst = m.getattr("InstrumentId")?.call1(("NSE", "RELIANCE"))?;
+    let side = m.getattr("OrderSide")?.call1(("BUY",))?;
+    m.getattr("OrderRequest")?.call1((
+        inst,
+        side,
+        "MARKET",
+        decimal(py, "10")?,
+        "momentum-alpha-v1",
+    ))
+}
+
+#[test]
+fn market_order_needs_explicit_fill_price() {
+    Python::attach(|py| -> PyResult<()> {
+        let m = module(py)?;
+        let strategy = make_strategy(py, COUNTING_STRATEGY)?;
+        let runner = m
+            .getattr("StrategyRunner")?
+            .call1((strategy, "momentum-alpha-v1"))?;
+        runner.call_method1("register_algo", ("momentum-alpha-v1",))?;
+
+        let err = runner
+            .call_method1("submit_order", (market_order(py, &m)?, TS))
+            .expect_err("market order without fill_price must fail");
+        assert!(err.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+
+        let ack = runner.call_method1(
+            "submit_order",
+            (market_order(py, &m)?, TS, decimal(py, "2450.75")?),
+        )?;
+        let status: String = ack.getattr("status")?.extract()?;
+        assert_eq!(status, "FILLED");
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn submit_order_requires_timestamp() {
+    Python::attach(|py| -> PyResult<()> {
+        let m = module(py)?;
+        let strategy = make_strategy(py, COUNTING_STRATEGY)?;
+        let runner = m
+            .getattr("StrategyRunner")?
+            .call1((strategy, "momentum-alpha-v1"))?;
+        let err = runner
+            .call_method1("submit_order", (limit_order(py, &m, "2450.75")?,))
+            .expect_err("ts_iso is required");
+        assert!(err.is_instance_of::<pyo3::exceptions::PyTypeError>(py));
         Ok(())
     })
     .unwrap();

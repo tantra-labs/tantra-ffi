@@ -28,6 +28,7 @@ OrderEvent = _tantra.OrderEvent
 Decision = _tantra.Decision
 RiskEngine = _tantra.RiskEngine
 StrategyRunner = _tantra.StrategyRunner
+RunSummary = _tantra.RunSummary
 RiskRefused = _tantra.RiskRefused
 ConversionError = _tantra.ConversionError
 
@@ -52,6 +53,7 @@ __all__ = [
     "Quantity",
     "RiskEngine",
     "RiskRefused",
+    "RunSummary",
     "StrategyRunner",
     "Tick",
     "TimeInForce",

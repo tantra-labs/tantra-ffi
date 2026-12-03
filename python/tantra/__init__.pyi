@@ -143,6 +143,9 @@ from ._tantra import (
     RiskRefused as RiskRefused,
 )
 from ._tantra import (
+    RunSummary as RunSummary,
+)
+from ._tantra import (
     StrategyRunner as StrategyRunner,
 )
 from ._tantra import (
