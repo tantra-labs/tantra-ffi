@@ -26,7 +26,7 @@ def test_bs_price_atm_call_approx() -> None:
         iv=Decimal("0.2"),
         r=Decimal("0.05"),
     )
-    # Abramowitz & Stegun erf approximation is accurate to ~1.5e-7; use a
+    # Use a
     # generous 0.05 tolerance around the textbook ATM price.
     assert abs(price - Decimal("10.45")) < Decimal("0.05")
 

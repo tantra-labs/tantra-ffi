@@ -89,53 +89,33 @@ class OptionChain:
         object.__setattr__(self, "spot", spot)
 
 
-"""Black-Scholes analytical pricing and option Greeks (mirrors ``honba_tamashii::analytics::greeks``, gap 0006).
+"""Black-Scholes / Black-76 pricing and Greeks, delegated to Rust.
 
-Decimal-canonical (ex 0006): every price, strike, volatility, rate and Greek is an
-exact ``decimal.Decimal``. The normal CDF uses a portable Decimal erf approximation
-(Abramowitz & Stegun 7.1.26, max abs error ~1.5e-7) instead of ``math.erf``, so the
-whole pricing path stays float-free under the zero-floats policy.
+Thin facade over ``tantra_market_finance::pricing`` (via ``tantra._tantra``). Every
+value crosses the boundary as an exact ``decimal.Decimal`` string (zero-floats
+policy); the Rust side computes internally in ``f64`` and rounds to 8 places.
+
+Python unit conventions are applied here: theta per calendar day (Rust per year / 365),
+vega per 1% vol (Rust per 1.0 / 100), rho per 1% rate (Rust per 1.0 / 100). Expired or
+zero-vol inputs (``tau <= 0`` or ``iv <= 0``) return intrinsic value and degenerate
+Greeks without calling Rust, which rejects non-positive parameters.
+
+``model="bs"`` is Black-Scholes with continuous dividend yield ``q``; ``model="black76"``
+treats ``spot`` as the forward and ignores ``q``.
 """
 
-# OptionKind defined above (T13: options domain merged into tantra.options)
+from tantra import _tantra
 
-_SQRT_2 = Decimal(2).sqrt()
-_INV_SQRT_2PI = Decimal(1) / (Decimal(2) * _SQRT_2)
-
-# Abramowitz & Stegun 7.1.26 coefficients: erf(x) ~= 1 - t*(a1 + t*(a2 + t*(a3 + t*(a4 + t*a5)))) * exp(-x^2),
-# t = 1/(1 + p*x), p = 0.3275911.
-_ERF_P = Decimal("0.3275911")
-_ERF_COEFS = (
-    Decimal("0.254829592"),
-    Decimal("-0.284496736"),
-    Decimal("1.421413741"),
-    Decimal("-1.453152027"),
-    Decimal("1.061405429"),
-)
-
-
-def _erf(x: Decimal) -> Decimal:
-    """Portable Decimal error function via A&S 7.1.26 (exact Decimal arithmetic)."""
-    if x < 0:
-        return -_erf(-x)
-    t = Decimal(1) / (Decimal(1) + _ERF_P * x)
-    poly = _ERF_COEFS[0] + t * (
-        _ERF_COEFS[1] + t * (_ERF_COEFS[2] + t * (_ERF_COEFS[3] + t * _ERF_COEFS[4]))
-    )
-    return Decimal(1) - (t * poly) * (-(x * x)).exp()
-
-
-def _norm_cdf(x: Decimal) -> Decimal:
-    return Decimal("0.5") * (Decimal(1) + _erf(x / _SQRT_2))
-
-
-def _norm_pdf(x: Decimal) -> Decimal:
-    return _INV_SQRT_2PI * (-Decimal("0.5") * x * x).exp()
+_ZERO = Decimal(0)
 
 
 def _to_dec(value: Decimal | int | str) -> Decimal:
     """Coerce a numeric operand to an exact ``Decimal`` (wheel ``to_decimal`` semantics)."""
     return value if isinstance(value, Decimal) else Decimal(str(value))
+
+
+def _s(value: Decimal) -> str:
+    return format(value, "f")
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +133,12 @@ class Greeks:
         return getattr(self, key)
 
 
+def _intrinsic(kind: OptionKind, spot: Decimal, strike: Decimal) -> Decimal:
+    if kind == OptionKind.CALL:
+        return max(_ZERO, spot - strike)
+    return max(_ZERO, strike - spot)
+
+
 def bs_price(
     kind: OptionKind,
     spot: Decimal,
@@ -160,22 +146,18 @@ def bs_price(
     tau: Decimal,
     iv: Decimal,
     r: Decimal = Decimal("0.07"),
+    q: Decimal = Decimal(0),
+    model: str = "bs",
 ) -> Decimal:
-    """Black-Scholes theoretical price for European option."""
-    spot, strike, tau, iv, r = (_to_dec(v) for v in (spot, strike, tau, iv, r))
+    """Theoretical price for a European option (Black-Scholes or Black-76)."""
+    spot, strike, tau, iv, r, q = (_to_dec(v) for v in (spot, strike, tau, iv, r, q))
     if tau <= 0 or iv <= 0:
-        if kind == OptionKind.CALL:
-            return max(Decimal(0), spot - strike)
-        return max(Decimal(0), strike - spot)
-
-    sigma_sqrt_tau = iv * tau.sqrt()
-    d1 = ((spot / strike).ln() + (r + Decimal("0.5") * iv * iv) * tau) / sigma_sqrt_tau
-    d2 = d1 - sigma_sqrt_tau
-
-    discount = (-r * tau).exp()
-    if kind == OptionKind.CALL:
-        return spot * _norm_cdf(d1) - strike * discount * _norm_cdf(d2)
-    return strike * discount * _norm_cdf(-d2) - spot * _norm_cdf(-d1)
+        return _intrinsic(kind, spot, strike)
+    return Decimal(
+        _tantra.bs_price(
+            kind.value, _s(spot), _s(strike), _s(tau), _s(iv), _s(r), _s(q), model
+        )
+    )
 
 
 def bs_greeks(
@@ -185,55 +167,29 @@ def bs_greeks(
     tau: Decimal,
     iv: Decimal,
     r: Decimal = Decimal("0.07"),
+    q: Decimal = Decimal(0),
+    model: str = "bs",
 ) -> Greeks:
-    """Compute analytical Black-Scholes Greeks."""
-    spot, strike, tau, iv, r = (_to_dec(v) for v in (spot, strike, tau, iv, r))
-    price = bs_price(kind, spot, strike, tau, iv, r)
+    """Analytical Greeks (theta per day, vega and rho per 1%)."""
+    spot, strike, tau, iv, r, q = (_to_dec(v) for v in (spot, strike, tau, iv, r, q))
     if tau <= 0 or iv <= 0:
-        delta = (
-            Decimal(1) if (kind == OptionKind.CALL and spot >= strike) else Decimal(0)
-        )
+        price = _intrinsic(kind, spot, strike)
+        delta = Decimal(1) if (kind == OptionKind.CALL and spot >= strike) else _ZERO
         if kind == OptionKind.PUT:
-            delta = Decimal(-1) if spot <= strike else Decimal(0)
+            delta = Decimal(-1) if spot <= strike else _ZERO
         return Greeks(
-            price=price,
-            delta=delta,
-            gamma=Decimal(0),
-            theta=Decimal(0),
-            vega=Decimal(0),
-            rho=Decimal(0),
+            price=price, delta=delta, gamma=_ZERO, theta=_ZERO, vega=_ZERO, rho=_ZERO
         )
-
-    sigma_sqrt_tau = iv * tau.sqrt()
-    d1 = ((spot / strike).ln() + (r + Decimal("0.5") * iv * iv) * tau) / sigma_sqrt_tau
-    d2 = d1 - sigma_sqrt_tau
-
-    pdf_d1 = _norm_pdf(d1)
-    discount = (-r * tau).exp()
-
-    if kind == OptionKind.CALL:
-        delta = _norm_cdf(d1)
-        theta = -(spot * pdf_d1 * iv) / (
-            Decimal(2) * tau.sqrt()
-        ) - r * strike * discount * _norm_cdf(d2)
-        rho = strike * tau * discount * _norm_cdf(d2)
-    else:
-        delta = _norm_cdf(d1) - Decimal(1)
-        theta = -(spot * pdf_d1 * iv) / (
-            Decimal(2) * tau.sqrt()
-        ) + r * strike * discount * _norm_cdf(-d2)
-        rho = -strike * tau * discount * _norm_cdf(-d2)
-
-    gamma = pdf_d1 / (spot * sigma_sqrt_tau)
-    vega = spot * pdf_d1 * tau.sqrt()
-
+    price_s, delta_s, gamma_s, theta_s, vega_s, rho_s = _tantra.bs_greeks(
+        kind.value, _s(spot), _s(strike), _s(tau), _s(iv), _s(r), _s(q), model
+    )
     return Greeks(
-        price=price,
-        delta=delta,
-        gamma=gamma,
-        theta=theta / Decimal(365),  # daily theta convention
-        vega=vega / Decimal(100),  # per 1% vol convention
-        rho=rho / Decimal(100),
+        price=Decimal(price_s),
+        delta=Decimal(delta_s),
+        gamma=Decimal(gamma_s),
+        theta=Decimal(theta_s) / Decimal(365),  # daily theta convention
+        vega=Decimal(vega_s) / Decimal(100),  # per 1% vol convention
+        rho=Decimal(rho_s) / Decimal(100),  # per 1% rate convention
     )
 
 
@@ -246,38 +202,20 @@ def implied_volatility(
     kind: OptionKind = OptionKind.CALL,
     tol: Decimal = Decimal("1e-5"),
     max_iter: int = 100,
+    q: Decimal = Decimal(0),
+    model: str = "bs",
 ) -> Decimal | None:
-    """Solve for implied volatility via Newton-Raphson with bisection fallback."""
-    price, spot, strike, tau, r = (_to_dec(v) for v in (price, spot, strike, tau, r))
-    tol = _to_dec(tol)
+    """Implied volatility from the Rust solver; ``None`` if it does not converge.
+
+    ``tol`` and ``max_iter`` are accepted for backward compatibility and ignored
+    (the Rust solver owns its tolerances).
+    """
+    price, spot, strike, tau, r, q = (
+        _to_dec(v) for v in (price, spot, strike, tau, r, q)
+    )
     if tau <= 0 or price <= 0:
         return None
-
-    # Newton-Raphson
-    iv = Decimal("0.2")
-    for _ in range(max_iter):
-        p = bs_price(kind, spot, strike, tau, iv, r)
-        diff = p - price
-        if abs(diff) < tol:
-            return iv
-        greeks = bs_greeks(kind, spot, strike, tau, iv, r)
-        vega = greeks.vega * Decimal(100)
-        if abs(vega) < Decimal("1e-12"):
-            break
-        iv -= diff / vega
-        if iv <= Decimal("0.001") or iv > Decimal("5.0"):
-            break
-
-    # Bisection fallback
-    low, high = Decimal("0.001"), Decimal("5.0")
-    for _ in range(max_iter):
-        mid = (low + high) / Decimal(2)
-        p = bs_price(kind, spot, strike, tau, mid, r)
-        if abs(p - price) < tol or (high - low) < tol:
-            return mid
-        if p > price:
-            high = mid
-        else:
-            low = mid
-
-    return None
+    result = _tantra.implied_volatility(
+        _s(price), _s(spot), _s(strike), _s(tau), _s(r), _s(q), kind.value, model
+    )
+    return None if result is None else Decimal(result)
