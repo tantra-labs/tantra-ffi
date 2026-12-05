@@ -6,9 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from enum import Enum
 
+from tantra import _tantra
 from tantra.instrument import InstrumentId
 from tantra.money import Currency, Money
 
@@ -69,35 +70,18 @@ class Position:
         if fill_px <= 0:
             raise ValueError("fill_px must be > 0")
 
-        if self.is_flat:
-            self.side = fill_side
-            self.quantity = fill_qty
-            self.avg_price = fill_px
-            return
-
-        if fill_side is self.side:
-            new_qty = self.quantity + fill_qty
-            self.avg_price = (
-                (self.quantity * self.avg_price + fill_qty * fill_px) / new_qty
-            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            self.quantity = new_qty
-            return
-
-        # Opposite side: close, partial close, or reverse.
-        closed_qty = min(self.quantity, fill_qty)
-        realized = closed_qty * (fill_px - self.avg_price)
-        if self.side is PositionSide.SHORT:
-            realized = -realized
-        self.realized_pnl = self.realized_pnl + Money.from_major(
-            realized, self.currency
+        # Math is the Rust ledger's apply_position_fill (reference semantics).
+        side, qty, avg, delta = _tantra.position_apply_fill(
+            self.side.value,
+            str(self.quantity),
+            str(self.avg_price),
+            fill_side.value,
+            str(fill_qty),
+            str(fill_px),
         )
-
-        if fill_qty < self.quantity:
-            self.quantity -= fill_qty
-        elif fill_qty == self.quantity:
-            self.quantity = Decimal(0)
-            self.avg_price = Decimal(0)
-        else:
-            self.side = fill_side
-            self.quantity = fill_qty - self.quantity
-            self.avg_price = fill_px
+        self.side = PositionSide(side)
+        self.quantity = Decimal(qty)
+        self.avg_price = Decimal(avg)
+        self.realized_pnl = self.realized_pnl + Money.from_major(
+            Decimal(delta), self.currency
+        )

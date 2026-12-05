@@ -1,8 +1,8 @@
 """Golden fill-sequence parity vs the Rust ledger.
 
 The fixture is mirrored from tantra-ledger/crates/tantra-ledger/tests/fixtures/
-(root gap 0014 step 6). Rust is the reference; divergences are strict xfails
-tracked by tantra-ffi gap 0014.
+(root gap 0014 step 6). Rust is the reference; Position.apply_fill delegates to it
+through the wheel (tantra-ffi gap 0014, closed).
 """
 
 import json
@@ -18,29 +18,9 @@ CASES = json.loads(
     (Path(__file__).parent / "fixtures" / "golden_fill_sequence.json").read_text()
 )
 
-_AVG_QUANTIZE = "stand-in: Python Position quantizes avg_price to 0.01; Rust is exact"
-_FLAT_AVG = "stand-in: Python Position zeroes avg_price when flat; Rust keeps last entry"
-XFAIL = {
-    "same_side_add_non_terminating_avg": _AVG_QUANTIZE,
-    "full_close_long": _FLAT_AVG,
-    "short_cover_partial_then_full": _FLAT_AVG,
-}
-
 
 def _param(case: dict) -> object:
-    reason = XFAIL.get(case["name"])
-    marks = (
-        [
-            pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason=f"{reason} — tantra-ffi/docs/gaps/0014-python-position-wheel-binding.md",
-            )
-        ]
-        if reason
-        else []
-    )
-    return pytest.param(case, id=case["name"], marks=marks)
+    return pytest.param(case, id=case["name"])
 
 
 @pytest.mark.parametrize("case", [_param(c) for c in CASES])

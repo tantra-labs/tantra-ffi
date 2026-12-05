@@ -29,6 +29,7 @@ pub mod inproc;
 pub mod market;
 pub mod orders;
 pub mod paper;
+pub mod position;
 pub mod research;
 pub mod risk;
 pub mod runner;
@@ -65,6 +66,7 @@ pub fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     runner::init(m)?;
     arrow_bridge::init(m)?;
     inproc::init(m)?;
+    position::init(m)?;
     Ok(())
 }
 

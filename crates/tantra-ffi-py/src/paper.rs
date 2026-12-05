@@ -292,7 +292,7 @@ impl PaperExchange {
     fn positions<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let d = PyDict::new(py);
         for (inst, qty) in self.inner.positions() {
-            d.set_item(inst.to_string(), decimal_to_pydecimal(py, *qty)?)?;
+            d.set_item(inst.to_string(), decimal_to_pydecimal(py, qty)?)?;
         }
         Ok(d)
     }
