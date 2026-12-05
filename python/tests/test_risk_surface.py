@@ -92,43 +92,29 @@ def test_check_state_reducing_refuses_flat_position() -> None:
     assert check_state(_Side("SELL"), Decimal(1), Decimal(0), "reducing") is not None
 
 
-class _StubLimits:
-    """Stand-in for the absent compiled RiskLimits, monkeypatched into _native_attr."""
-
-    known = frozenset({"max_notional", "order_rate"})
-
-    def __init__(self, table: dict) -> None:
-        self.table = table
-
-    @classmethod
-    def from_dict(cls, table: dict) -> "_StubLimits":
-        for key in table:
-            if key not in cls.known:
-                raise ValueError(f"unknown risk key: {key}")
-        return cls(table)
-
-
-def test_limits_from_config_passes_through_known_keys(monkeypatch) -> None:
-    monkeypatch.setattr(tantra.risk, "_native_attr", lambda name: _StubLimits)
+def test_limits_from_config_passes_through_known_keys() -> None:
     limits = limits_from_config({"risk": {"max_notional": "5000"}})
-    assert limits.table == {"max_notional": "5000"}
+    assert limits == _tantra.RiskLimits.from_dict({"max_notional": "5000"})
+    assert limits != _tantra.RiskLimits()
 
 
-def test_limits_from_config_refuses_unknown_keys(monkeypatch) -> None:
-    monkeypatch.setattr(tantra.risk, "_native_attr", lambda name: _StubLimits)
-    with pytest.raises(ValueError):
+def test_limits_from_config_refuses_unknown_keys() -> None:
+    with pytest.raises(ValueError, match="unknown_key"):
         limits_from_config({"risk": {"unknown_key": 1}})
 
 
-def test_limits_from_config_absent_table_is_empty(monkeypatch) -> None:
-    monkeypatch.setattr(tantra.risk, "_native_attr", lambda name: _StubLimits)
-    limits = limits_from_config({})
-    assert limits.table == {}
+def test_limits_from_config_absent_table_is_default() -> None:
+    assert limits_from_config({}) == _tantra.RiskLimits()
 
 
-def test_limits_from_config_without_stub_raises() -> None:
-    with pytest.raises(RuntimeError):
-        limits_from_config({"risk": {"max_notional": "5000"}})
+def test_limits_from_config_refuses_invalid_value() -> None:
+    with pytest.raises(ValueError):
+        limits_from_config({"risk": {"max_notional": "-1"}})
+
+
+def test_limits_from_config_refuses_float() -> None:
+    with pytest.raises(ValueError):
+        limits_from_config({"risk": {"max_notional": 5000.5}})
 
 
 def _order() -> "_tantra.OrderRequest":

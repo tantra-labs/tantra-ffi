@@ -7,8 +7,9 @@
 //! deterministic.
 
 use chrono::{DateTime, Utc};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::PyModule;
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyModule, PyString};
 
 use crate::orders::{FillReport, OrderRequest};
 use crate::types::{InstrumentId, OrderSide, price_from_any, quantity_from_any};
@@ -22,6 +23,104 @@ fn now_or_utc(ts_iso: Option<&str>) -> PyResult<DateTime<Utc>> {
     }
 }
 
+const LIMIT_KEYS: &[&str] = &[
+    "max_notional_per_order",
+    "max_notional",
+    "max_quantity_per_order",
+    "max_daily_loss",
+    "order_rate_limit",
+    "price_collar_bps",
+    "freeze_limits",
+    "max_position_concentration_pct",
+    "max_mis_leverage",
+    "strictness",
+    "max_reference_age_ms",
+];
+
+/// Convert a Python value to JSON; floats are refused (zero-floats policy).
+fn py_to_json(v: &Bound<'_, PyAny>, key: &str) -> PyResult<serde_json::Value> {
+    use serde_json::Value;
+    if v.is_instance_of::<PyFloat>() {
+        return Err(PyValueError::new_err(format!(
+            "risk limit `{key}`: float is not allowed; pass a string or int"
+        )));
+    }
+    if v.is_none() {
+        return Ok(Value::Null);
+    }
+    if v.is_instance_of::<PyBool>() {
+        return Ok(Value::Bool(v.extract::<bool>()?));
+    }
+    if v.is_instance_of::<PyInt>() {
+        let n: i64 = v.extract()?;
+        return Ok(Value::from(n));
+    }
+    if v.is_instance_of::<PyString>() {
+        return Ok(Value::String(v.extract::<String>()?));
+    }
+    if let Ok(d) = v.cast::<PyDict>() {
+        let mut map = serde_json::Map::new();
+        for (k, val) in d.iter() {
+            let k: String = k.extract()?;
+            let j = py_to_json(&val, &k)?;
+            map.insert(k, j);
+        }
+        return Ok(Value::Object(map));
+    }
+    Err(PyValueError::new_err(format!(
+        "risk limit `{key}`: unsupported value type"
+    )))
+}
+
+/// Pre-trade risk limits (immutable). Decimals are passed as strings or ints.
+#[pyclass(module = "tantra._tantra", frozen)]
+#[derive(Clone)]
+pub struct RiskLimits {
+    pub(crate) inner: tantra_risk::RiskLimits,
+}
+
+#[pymethods]
+impl RiskLimits {
+    #[new]
+    fn new() -> Self {
+        Self {
+            inner: tantra_risk::RiskLimits::default(),
+        }
+    }
+
+    /// Parse limits from a mapping; unknown keys, floats and invalid values raise `ValueError`.
+    #[staticmethod]
+    fn from_dict(d: &Bound<'_, PyDict>) -> PyResult<Self> {
+        for k in d.keys() {
+            let k: String = k.extract()?;
+            if !LIMIT_KEYS.contains(&k.as_str()) {
+                return Err(PyValueError::new_err(format!("unknown risk key: {k}")));
+            }
+        }
+        let value = py_to_json(d.as_any(), "risk")?;
+        let inner: tantra_risk::RiskLimits = serde_json::from_value(value)
+            .map_err(|e| PyValueError::new_err(format!("invalid risk limits: {e}")))?;
+        if !inner.is_valid() {
+            return Err(PyValueError::new_err("invalid risk limits"));
+        }
+        Ok(Self { inner })
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "RiskLimits({})",
+            serde_json::to_string(&self.inner).unwrap_or_default()
+        )
+    }
+
+    fn __eq__(&self, other: &Bound<'_, PyAny>) -> bool {
+        other
+            .cast::<RiskLimits>()
+            .map(|o| o.get().inner == self.inner)
+            .unwrap_or(false)
+    }
+}
+
 /// The synchronous, non-bypassable pre-trade regulatory risk gate.
 #[pyclass(module = "tantra._tantra")]
 #[derive(Clone)]
@@ -32,10 +131,16 @@ pub struct RiskEngine {
 #[pymethods]
 impl RiskEngine {
     #[new]
-    fn new() -> Self {
-        Self {
-            inner: tantra_risk::RiskEngine::default(),
-        }
+    #[pyo3(signature = (limits=None))]
+    fn new(limits: Option<&Bound<'_, RiskLimits>>) -> Self {
+        let inner = match limits {
+            None => tantra_risk::RiskEngine::default(),
+            Some(l) => tantra_risk::RiskEngine::new(
+                l.get().inner.clone(),
+                tantra_risk::OtrConfig::default(),
+            ),
+        };
+        Self { inner }
     }
 
     /// Register a SEBI algo ID with the registry.
@@ -184,6 +289,7 @@ impl RiskEngine {
 
 /// Register risk classes onto the module.
 pub(crate) fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<RiskLimits>()?;
     m.add_class::<RiskEngine>()?;
     Ok(())
 }

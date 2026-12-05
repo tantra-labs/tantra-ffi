@@ -3,8 +3,8 @@
 A thin face on the Rust risk gate: the authoritative engine is ``tantra-risk``
 (SEBI algo ids, the order-to-trade ratio breaker, price bands, freeze limits,
 kill switches). The compiled :class:`RiskEngine` ships in the wheel (gap
-0003, narrowed); ``RiskLimits`` / ``TradingState`` / ``RiskStage`` /
-``Command`` / ``RiskDecision`` remain unbound: every access raises
+0003, narrowed) as does :class:`RiskLimits`; ``TradingState`` /
+``RiskStage`` / ``Command`` / ``RiskDecision`` remain unbound: every access raises
 ``RuntimeError`` from :func:`_native_attr` and the probing callers fall back to
 the pure-Python rules below.
 
@@ -25,13 +25,12 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import tantra
-from tantra._tantra import RiskEngine
+from tantra._tantra import RiskEngine, RiskLimits
 from tantra._tantra import RiskRefused as RiskRefusedError
 
 if TYPE_CHECKING:
     Command: Any
     RiskDecision: Any
-    RiskLimits: Any
     RiskStage: Any
     TradingState: Any
 
@@ -54,7 +53,6 @@ _NATIVE = frozenset(
     {
         "Command",
         "RiskDecision",
-        "RiskLimits",
         "RiskStage",
         "TradingState",
     }
@@ -92,7 +90,7 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def limits_from_config(config: Mapping[str, Any]) -> Any:
+def limits_from_config(config: Mapping[str, Any]) -> RiskLimits:
     """The :class:`RiskLimits` of a run's parsed TOML table.
 
     Reads the ``[risk]`` table (and ``[risk.order_rate]``) through
@@ -100,11 +98,9 @@ def limits_from_config(config: Mapping[str, Any]) -> Any:
     absent section means no limits. Raises ``ValueError`` for an unknown key
     or an invalid value.
 
-    Return type is ``Any``: :class:`RiskLimits` only exists as a dynamic
-    ``_native_attr`` proxy (gap 0006), not a statically importable name.
     """
     table = config.get("risk")
-    return _native_attr("RiskLimits").from_dict({} if table is None else dict(table))
+    return RiskLimits.from_dict({} if table is None else dict(table))
 
 
 def check_order(engine: RiskEngine, order: Any, now: str | None = None) -> None:
