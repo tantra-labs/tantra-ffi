@@ -12,9 +12,12 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Sequence
+from decimal import Decimal
 from itertools import pairwise
 
-__all__ = ["sharpe_ratio"]
+from tantra import _tantra
+
+__all__ = ["curve_sharpe_max_drawdown", "sharpe_ratio"]
 
 
 def sharpe_ratio(
@@ -24,6 +27,8 @@ def sharpe_ratio(
     risk_free_per_period: float = 0.0,
 ) -> float:
     """Annualized Sharpe ratio of the simple returns implied by ``equity``.
+
+    Float legacy API; prefer :func:`curve_sharpe_max_drawdown` (exact Decimal, native).
 
     Returns ``0.0`` — never an exception or NaN — when the curve cannot support a
     ratio: fewer than two returns, or zero dispersion (a flat curve carries no
@@ -51,3 +56,18 @@ def sharpe_ratio(
     if std == 0.0:
         return 0.0
     return statistics.fmean(excess) / std * math.sqrt(periods_per_year)
+
+
+def curve_sharpe_max_drawdown(
+    values: Sequence[Decimal | str | int], periods_per_year: int = 252
+) -> tuple[Decimal, Decimal]:
+    """Exact-Decimal ``(sharpe, max_drawdown)`` of an equity curve (Rust ``tantra-core``).
+
+    Sharpe: sample std (n-1), zero risk-free, scaled by ``sqrt(periods_per_year)``;
+    same definition as :func:`sharpe_ratio`. Max drawdown is a NON-NEGATIVE
+    fraction (``0.25`` = 25% peak-to-trough), not a negative number. Steps whose
+    prior value is <= 0 are skipped; fewer than two values or a flat curve give
+    zeros.
+    """
+    out = _tantra.curve_metrics([str(v) for v in values], str(periods_per_year))
+    return Decimal(out[0]), Decimal(out[1])
