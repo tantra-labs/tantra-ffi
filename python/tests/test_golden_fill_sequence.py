@@ -33,6 +33,7 @@ def _param(case: dict) -> object:
         [
             pytest.mark.xfail(
                 strict=True,
+                raises=AssertionError,
                 reason=f"{reason} — tantra-ffi/docs/gaps/0014-python-position-wheel-binding.md",
             )
         ]
