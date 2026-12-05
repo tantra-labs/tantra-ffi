@@ -18,6 +18,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0008](0008-arrow-decimal-rescale.md) | Arrow decimal export truncates silently; micros-only timestamps | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
+| [0014](0014-python-position-wheel-binding.md) | Python `Position` re-implements ledger math (avg quantize, flat avg reset) instead of binding Rust | medium parity | open |
 
 ## Closed Gaps
 
