@@ -37,6 +37,7 @@ OrderStatus = Literal["pending_new", "new", "partially_filled", "filled", "cance
 OrderType = Any
 OutlierStatus = Literal["within_boundary", "upside_outlier", "downside_outlier"]
 PeriodScheduleKind = Literal["weekly_expiry", "week_plus_one", "monthly_expiry", "calendar_weekly", "calendar_monthly", "front_month_cycle", "mcx_expiry_cycle", "daily"]
+PositionSide = Literal["LONG", "SHORT"]
 Price = str
 PriceType = Literal["last", "bid", "ask", "open", "high", "low"]
 Quantity = str
@@ -1206,14 +1207,14 @@ class PortfolioPosition(TypedDict, total=False):
 
 
 class Position(TypedDict, total=False):
-    """The position read model (`GET /positions`)."""
+    """An open intraday or carried position."""
 
     avg_price: str
     instrument: InstrumentId
-    last_price: str | None
     quantity: str
-    realized_pnl: str
-    unrealized_pnl: str
+    realized_pnl: Money
+    side: PositionSide
+    unrealized_pnl: Money
 
 
 class PriceBand(TypedDict, total=False):
@@ -1333,11 +1334,15 @@ class RiskLimits(TypedDict, total=False):
 
     freeze_limits: dict[str, Any]
     max_daily_loss: str | None
+    max_daily_loss_per_algo: str | None
     max_mis_leverage: str | None
     max_notional_per_order: str | None
+    max_otr_events_per_tracker: int | None
     max_position_concentration_pct: str | None
     max_quantity_per_order: str | None
     max_reference_age_ms: int | None
+    max_tracked_algos: int | None
+    max_tracked_scrips: int | None
     order_rate_limit: Any
     price_collar_bps: int | None
     strictness: RiskStrictness
@@ -1728,6 +1733,53 @@ class TradeConnectorRayDto(TypedDict, total=False):
     stopped_out: bool
     to_index: int
     to_price: str
+
+
+class UniverseDetailResponse(TypedDict, total=False):
+    """`GET /universes/{id}` response body."""
+
+    as_of: str | None
+    data_commit: str | None
+    display_name: str | None
+    exchange: Exchange
+    index_id: str
+    member_count: int
+    members: list[UniverseMemberDto]
+
+
+class UniverseMemberDto(TypedDict, total=False):
+    """One constituent member inside `GET /universes/{id}`."""
+
+    from_date: str
+    instrument_id: InstrumentId
+    isin: str | None
+    sector: str | None
+    series: str | None
+    source: str
+    symbol: str
+    to_date: str | None
+    weight: str | None
+
+
+class UniverseSummaryDto(TypedDict, total=False):
+    """Summary of an index universe backed by Lakehouse `reference/index_membership`."""
+
+    display_name: str | None
+    earliest_from_date: str
+    exchange: Exchange
+    has_weights: bool
+    index_id: str
+    latest_from_date: str
+    member_count: int
+    source: str
+
+
+class UniversesResponse(TypedDict, total=False):
+    """`GET /universes` response body."""
+
+    as_of: str | None
+    data_commit: str | None
+    universes: list[UniverseSummaryDto]
 
 
 class Watchlist(TypedDict, total=False):
