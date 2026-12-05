@@ -4241,6 +4241,7 @@ name = "tantra-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "libm",
  "rust_decimal",
  "schemars 0.8.22",
  "serde",
