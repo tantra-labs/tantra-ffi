@@ -15,6 +15,10 @@
 - `TradingState`, `RiskStage`, `Command` and `RiskDecision` have no Rust counterpart and are not bound (design decision needed: map to `tantra_risk` `GlobalState` / `RiskRefusal`, or retire from the Python surface) in `crates/tantra-ffi-py/src/risk.rs`.
 - `python/tantra/risk.py` still carries the `_native_attr` and `_POSITION_EPS` fallbacks for them (`check_state` / `_POSITION_EPS` stay until then); the `tantra-examples` runner depends on the `RuntimeError` fallback today.
 
+## Precondition for retiring the unbound names (2026-12-05)
+
+`TradingState`, `RiskStage`, `Command` and `RiskDecision` have no Rust counterpart. Retiring them (and `check_state` / `_POSITION_EPS`) is blocked by `tantra-examples/tantra_examples/harness/runner.py`, which imports `check_state` and builds on `TradingState`, `RiskStage` and `set_trading_state`. Migrate that runner onto the native engine (`set_reduce_only`, `halt_global`, `global_state`) first, then delete the fallbacks here.
+
 ## Why
 
 Callers that probe for the native engine fall back to the pure-Python reduce-only / epsilon rules, so backtests and live Python runs use a different gate than the SEBI-grade `tantra-risk` engine. Research/live parity is untestable and the pre-trade gate is not single or shared (root gap 0013). A stale error message also hides that the engine exists.
