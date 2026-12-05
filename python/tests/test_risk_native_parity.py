@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from tantra import _tantra
-from tantra.risk import RiskEngine, RiskRefusedError, check_order
+from tantra.risk import RiskEngine, RiskLimits, RiskRefusedError, check_order
 
 TS = "2026-11-05T09:30:00+05:30"
 GOLDEN = json.loads((Path(__file__).parent / "golden" / "risk_golden.json").read_text())
@@ -31,23 +31,37 @@ def _apply(engine: Any, step: dict[str, str]) -> None:
         raise AssertionError(f"unknown setup op {op}")
 
 
+def _order(base: dict[str, Any], quantity: str) -> Any:
+    return _tantra.OrderRequest(
+        _tantra.InstrumentId.from_str(base["symbol"]),
+        _tantra.OrderSide(base["side"]),
+        "LIMIT",
+        quantity,
+        base["algo_id"],
+        limit_price=base["limit_price"],
+    )
+
+
+def _expect(engine: Any, order: Any, ts: str, expected: dict[str, Any]) -> None:
+    if expected["approved"]:
+        check_order(engine, order, ts)
+        return
+    with pytest.raises(RiskRefusedError) as excinfo:
+        check_order(engine, order, ts)
+    assert excinfo.value.rule == expected["rule"]
+
+
 @pytest.mark.parametrize("case", GOLDEN, ids=[c["name"] for c in GOLDEN])
 def test_native_matches_golden(case: dict[str, Any]) -> None:
-    engine = RiskEngine()
+    limits = case.get("limits")
+    engine = (
+        RiskEngine(RiskLimits.from_dict(limits)) if limits is not None else RiskEngine()
+    )
     for step in case["setup"]:
         _apply(engine, step)
     o = case["order"]
-    order = _tantra.OrderRequest(
-        _tantra.InstrumentId.from_str(o["symbol"]),
-        _tantra.OrderSide(o["side"]),
-        "LIMIT",
-        o["quantity"],
-        o["algo_id"],
-        limit_price=o["limit_price"],
-    )
-    if case["approved"]:
-        check_order(engine, order, TS)
+    if "orders" in case:
+        for sent, expected in zip(case["orders"], case["results"], strict=True):
+            _expect(engine, _order(o, sent["quantity"]), expected["ts"], expected)
         return
-    with pytest.raises(RiskRefusedError) as excinfo:
-        check_order(engine, order, TS)
-    assert excinfo.value.rule == case["rule"]
+    _expect(engine, _order(o, o["quantity"]), TS, case)

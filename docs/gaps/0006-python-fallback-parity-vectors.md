@@ -1,16 +1,17 @@
 # 0006 — Pure-Python copies of Rust domain logic without parity vectors
 
-**Status**: open (narrowed 2026-12-03)
+**Status**: open (narrowed 2026-12-05)
 **Filed**: 2026-11-23 — workspace design review (root plan 0021) · **Kind**: duplication · **Severity**: high
 **Plan**: [0005](../plans/0005-design-review-2026-11.md)
 
 ## Done
 
 - Risk module parity: native facade plus golden vectors (`fac0343`, root gap 0013).
+- Risk golden now also has order-rate-limit and OTR-breaker cases (engine built from a shared `limits` dict). Freeze-limit case blocked: `RiskLimits.freeze_limits` is `HashMap<InstrumentId, Quantity>` and `InstrumentId` deserialises only from a struct, so JSON/dict limits cannot carry it (needs a string-key serde in `tantra-risk`/`tantra-core`).
 
 ## What's stubbed or hardcoded
 
-Remaining modules without parity vectors: position/portfolio, sizing, options, indicators, metrics, quant. The risk golden table also lacks freeze-limit and OTR cases.
+Remaining modules without parity vectors: position/portfolio, sizing, options, indicators, metrics, quant.
 
 The wheel ships second implementations of Rust domain logic (full table in plan 0005 §1):
 

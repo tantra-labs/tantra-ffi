@@ -15,7 +15,7 @@ use tantra_core::uuid::Uuid;
 use tantra_core::{
     Exchange, InstrumentId, OrderRequest, OrderSide, OrderType, Price, PriceBand, Quantity,
 };
-use tantra_risk::RiskEngine;
+use tantra_risk::{OtrConfig, RiskEngine, RiskLimits};
 
 const TS: &str = "2026-11-05T09:30:00+05:30";
 const ALGO: &str = "algo-1";
@@ -46,6 +46,30 @@ fn case(name: &str, setup: Vec<Value>, side: &str, price: &str, algo: &str) -> V
             "algo_id": algo,
         },
     })
+}
+
+/// Case with custom engine limits and a sequence of orders (`[quantity, seconds offset]`).
+fn seq_case(name: &str, limits: Value, orders: &[(&str, i64)]) -> Value {
+    let orders: Vec<Value> = orders
+        .iter()
+        .map(|(q, t)| json!({ "quantity": q, "offset_s": t }))
+        .collect();
+    json!({
+        "name": name,
+        "limits": limits,
+        "setup": [algo_step()],
+        "order": {
+            "symbol": "NSE:RELIANCE",
+            "side": "BUY",
+            "limit_price": "2450.00",
+            "algo_id": ALGO,
+        },
+        "orders": orders,
+    })
+}
+
+fn otr_orders() -> Vec<(&'static str, i64)> {
+    (0..70).map(|i| ("1", i)).collect()
 }
 
 fn band() -> Value {
@@ -121,6 +145,12 @@ fn cases() -> Vec<Value> {
             "2300.00",
             ALGO,
         ),
+        seq_case(
+            "order_rate_limit_third_order_refused",
+            json!({ "order_rate_limit": { "max_orders": 2, "window_ms": 60000 } }),
+            &[("1", 0), ("1", 1), ("1", 2)],
+        ),
+        seq_case("otr_breaker_trips_without_fills", json!({}), &otr_orders()),
     ]
 }
 
@@ -140,9 +170,23 @@ fn build_order(order: &Value) -> Result<OrderRequest, Box<dyn std::error::Error>
     ))
 }
 
+fn outcome(engine: &mut RiskEngine, order: &OrderRequest, now: DateTime<Utc>) -> Value {
+    match engine.check_order(order, now) {
+        Ok(()) => json!({ "approved": true, "rule": Value::Null }),
+        Err(r) => json!({ "approved": false, "rule": r.rule() }),
+    }
+}
+
 fn evaluate(mut case: Value) -> Result<Value, Box<dyn std::error::Error>> {
-    let now: DateTime<Utc> = DateTime::parse_from_rfc3339(TS)?.with_timezone(&Utc);
-    let mut engine = RiskEngine::default();
+    let base = DateTime::parse_from_rfc3339(TS)?;
+    let now: DateTime<Utc> = base.with_timezone(&Utc);
+    let mut engine = match case.get("limits") {
+        Some(l) => RiskEngine::new(
+            serde_json::from_value::<RiskLimits>(l.clone())?,
+            OtrConfig::default(),
+        ),
+        None => RiskEngine::default(),
+    };
     let steps = case["setup"].as_array().cloned().unwrap_or_default();
     for s in &steps {
         match s["op"].as_str().unwrap_or_default() {
@@ -159,13 +203,24 @@ fn evaluate(mut case: Value) -> Result<Value, Box<dyn std::error::Error>> {
             other => return Err(format!("unknown setup op {other}").into()),
         }
     }
+    if let Some(orders) = case["orders"].as_array().cloned() {
+        let mut results = Vec::new();
+        for o in &orders {
+            let mut full = case["order"].clone();
+            full["quantity"] = o["quantity"].clone();
+            let offset = o["offset_s"].as_i64().ok_or("missing offset_s")?;
+            let at = base + chrono::Duration::seconds(offset);
+            let mut res = outcome(&mut engine, &build_order(&full)?, at.with_timezone(&Utc));
+            res["ts"] = Value::String(at.to_rfc3339());
+            results.push(res);
+        }
+        case["results"] = Value::Array(results);
+        return Ok(case);
+    }
     let order = build_order(&case["order"])?;
-    let (approved, rule) = match engine.check_order(&order, now) {
-        Ok(()) => (true, Value::Null),
-        Err(r) => (false, Value::String(r.rule().to_owned())),
-    };
-    case["approved"] = Value::Bool(approved);
-    case["rule"] = rule;
+    let res = outcome(&mut engine, &order, now);
+    case["approved"] = res["approved"].clone();
+    case["rule"] = res["rule"].clone();
     Ok(case)
 }
 
