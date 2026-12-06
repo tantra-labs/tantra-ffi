@@ -466,3 +466,21 @@ def test_golden_parity_batch4(case: dict) -> None:
                 assert _b4_close(kind, getattr(got, name), Decimal(want[name])), (kind, i, name)
         else:
             assert _b4_close(kind, got, Decimal(want)), (kind, i, got, want)
+
+
+_B5_CASES = [c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] == "MFI"]
+
+
+@pytest.mark.parametrize("case", _B5_CASES, ids=[c["case"] for c in _B5_CASES])
+def test_golden_parity_batch5(case: dict) -> None:
+    """Wheel MoneyFlowIndex (standard typical-price MFI, Rust-delegated) replays the golden vectors (root gap 0016)."""
+    from tantra.indicators.volume.money_flow_index import MoneyFlowIndex
+
+    ind = MoneyFlowIndex(case["params"]["period"])
+    for bar, vol, want in zip(case["bars"], case["volumes"], case["values"], strict=True):
+        got = ind.update(Decimal(bar[1]), Decimal(bar[2]), Decimal(bar[3]), Decimal(vol))
+        if want is None:
+            assert got is None
+        else:
+            assert got is not None
+            assert _r(got) == _r(Decimal(want))

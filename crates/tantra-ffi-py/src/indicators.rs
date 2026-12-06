@@ -7,16 +7,16 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
-    Alma, ChoppinessIndex, Correlation, FibonacciRetracement, HistoricalVolatility, HurstExponent,
-    KlingerOscillator, LinearRegression, VolatilityStop, WilliamsFractals,
-    AccumulationDistribution, AdrPct, AdvanceDeclineLine, Adx, Aroon, Atr, AwesomeOscillator, Beta,
-    BollingerBands, BollingerBandwidth, BollingerPercentB, Cci, ChaikinMoneyFlow,
-    ChaikinOscillator, ChaikinVolatility, ChandeKrollStop, Cmo, ConnorsRsi, CoppockCurve,
-    Covariance, Dema, Donchian, EaseOfMovement, Ema, EmaSeed, Envelope, ForceIndex, HullMa,
-    Indicator, Kama, Kdj, KdjMa, Lsma, Macd, McClellanOscillator, McGinleyDynamic, Momentum, Obv,
-    ParabolicSar, PriceVolumeTrend, PutCallRatio, RelativeVigorIndex, Rma, Roc, Rsi, Sma,
-    StandardDeviation, StochRsi, Stochastic, Supertrend, Tema, Trin, Tsi, UltimateOscillator,
-    UpDownVolumeRatio, VolumeOscillator, Vortex, Vwma, WilliamsR, Wma, ZScore,
+    AccumulationDistribution, AdrPct, AdvanceDeclineLine, Adx, Alma, Aroon, Atr, AwesomeOscillator,
+    Beta, BollingerBands, BollingerBandwidth, BollingerPercentB, Cci, ChaikinMoneyFlow,
+    ChaikinOscillator, ChaikinVolatility, ChandeKrollStop, ChoppinessIndex, Cmo, ConnorsRsi,
+    CoppockCurve, Correlation, Covariance, Dema, Donchian, EaseOfMovement, Ema, EmaSeed, Envelope,
+    FibonacciRetracement, ForceIndex, HistoricalVolatility, HullMa, HurstExponent, Indicator, Kama,
+    Kdj, KdjMa, KlingerOscillator, LinearRegression, Lsma, Macd, McClellanOscillator,
+    McGinleyDynamic, Mfi, Momentum, Obv, ParabolicSar, PriceVolumeTrend, PutCallRatio,
+    RelativeVigorIndex, Rma, Roc, Rsi, Sma, StandardDeviation, StochRsi, Stochastic, Supertrend,
+    Tema, Trin, Tsi, UltimateOscillator, UpDownVolumeRatio, VolatilityStop, VolumeOscillator,
+    Vortex, Vwma, WilliamsFractals, WilliamsR, Wma, ZScore,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -746,6 +746,34 @@ impl RustAccumulationDistribution {
             pydecimal_to_decimal(volume)?,
         );
         decimal_to_pydecimal(py, v)
+    }
+}
+
+#[pyclass(name = "RustMfi", module = "tantra._tantra")]
+pub struct RustMfi(Mfi);
+
+#[pymethods]
+impl RustMfi {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Mfi::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlcv(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(volume)?,
+        );
+        opt_dec(py, r)
     }
 }
 
@@ -1653,9 +1681,10 @@ impl RustCorrelation {
         close: &Bound<'py, PyAny>,
         benchmark: &Bound<'py, PyAny>,
     ) -> PyResult<Option<Bound<'py, PyAny>>> {
-        let r = self
-            .0
-            .update_pair(pydecimal_to_decimal(close)?, pydecimal_to_decimal(benchmark)?);
+        let r = self.0.update_pair(
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(benchmark)?,
+        );
         opt_dec(py, r)
     }
 }
@@ -1898,5 +1927,6 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustLinearRegression>()?;
     m.add_class::<RustKlingerOscillator>()?;
     m.add_class::<RustVolatilityStop>()?;
+    m.add_class::<RustMfi>()?;
     Ok(())
 }
