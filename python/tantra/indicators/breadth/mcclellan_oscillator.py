@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
-from tantra.indicators.moving_average.averages import Ema
 from tantra.types import to_decimal
 
 
@@ -32,12 +32,8 @@ class McClellanOscillator(Indicator):
         if fast >= slow:
             raise ValueError(f"fast must be < slow, got {fast} >= {slow}")
         self.fast, self.slow = fast, slow
-        self._f = Ema(fast, seed="first")
-        self._s = Ema(slow, seed="first")
+        self._rust = _tantra.RustMcClellanOscillator(fast, slow)
 
     def update(self, advances: Decimal, declines: Decimal) -> Decimal:
-        advances, declines = to_decimal(advances), to_decimal(declines)
-        net = advances - declines
-        f = self._f.update(net)
-        s = self._s.update(net)
-        return (f - s) if f is not None and s is not None else Decimal(0)
+        r: Decimal = self._rust.update(to_decimal(advances), to_decimal(declines))
+        return r

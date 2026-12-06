@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import Sma
 from tantra.types import to_decimal
 
 
@@ -28,10 +28,10 @@ class PutCallRatio(Indicator):
 
     def __init__(self, smoothing: int = 1) -> None:
         self.smoothing = _check(smoothing)
-        self._sma = Sma(smoothing)
+        self._rust = _tantra.RustPutCallRatio(smoothing)
 
     def update(self, put_volume: Decimal, call_volume: Decimal) -> Decimal | None:
-        put_volume, call_volume = to_decimal(put_volume), to_decimal(call_volume)
-        return self._sma.update(
-            put_volume / call_volume if call_volume > 0 else Decimal(1)
+        r: Decimal | None = self._rust.update(
+            to_decimal(put_volume), to_decimal(call_volume)
         )
+        return r

@@ -6,13 +6,12 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.volatility.atr import Atr
 from tantra.types import to_decimal
 
 
@@ -42,23 +41,10 @@ class ChandeKrollStop(Indicator):
         if x <= 0:
             raise ValueError(f"x must be > 0, got {x}")
         self.x = x
-        self._atr = Atr(p, include_first_bar=True)
-        self._h: deque[Decimal] = deque(maxlen=p)
-        self._l: deque[Decimal] = deque(maxlen=p)
-        self._hs: deque[Decimal] = deque(maxlen=q)
-        self._ls: deque[Decimal] = deque(maxlen=q)
+        self._rust = _tantra.RustChandeKrollStop(p, x, q)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal
     ) -> ChandeKrollStopValue | None:
-        high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
-        self._h.append(high)
-        self._l.append(low)
-        atr = self._atr.update(high, low, close)
-        if atr is None:
-            return None
-        self._hs.append(max(self._h) - self.x * atr)
-        self._ls.append(min(self._l) + self.x * atr)
-        if len(self._hs) < self.q:
-            return None
-        return ChandeKrollStopValue(max(self._hs), min(self._ls))
+        r = self._rust.update(to_decimal(high), to_decimal(low), to_decimal(close))
+        return None if r is None else ChandeKrollStopValue(*r)

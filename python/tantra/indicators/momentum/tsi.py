@@ -7,9 +7,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import Ema
 from tantra.types import to_decimal
 
 
@@ -37,24 +37,8 @@ class Tsi(Indicator):
         self.long_length = _check(long_length)
         self.short_length = _check(short_length)
         self.signal_length = _check(signal_length)
-        self._prev: Decimal | None = None
-        self._n1, self._n2 = Ema(long_length), Ema(short_length)
-        self._d1, self._d2 = Ema(long_length), Ema(short_length)
-        self._sig = Ema(signal_length)
+        self._rust = _tantra.RustTsi(long_length, short_length, signal_length)
 
     def update(self, close: Decimal) -> TsiValue | None:
-        close = to_decimal(close)
-        prev, self._prev = self._prev, close
-        if prev is None:
-            return None
-        dx = close - prev
-        n = self._n1.update(dx)
-        d = self._d1.update(abs(dx))
-        if n is None or d is None:
-            return None
-        n2, d2 = self._n2.update(n), self._d2.update(d)
-        if n2 is None or d2 is None:
-            return None
-        t = Decimal(100) * n2 / d2 if d2 != 0 else Decimal(0)
-        s = self._sig.update(t)
-        return TsiValue(t, s) if s is not None else None
+        r = self._rust.update(to_decimal(close))
+        return None if r is None else TsiValue(*r)

@@ -463,7 +463,7 @@ def test_kdj_tuple_output() -> None:
     kk, dd, jj = k.update("30", "10", "25")
     assert isinstance(kk, Decimal)
     assert kk == dd == Decimal(850) / Decimal(11)
-    assert jj == 3 * kk - 2 * dd  # J = 3K - 2D (rounds at context precision)
+    assert round(jj, 20) == round(3 * kk - 2 * dd, 20)  # J = 3K - 2D (Rust Decimal precision)
 
 
 def test_cci_warm_then_decimal() -> None:

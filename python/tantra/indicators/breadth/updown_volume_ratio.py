@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.types import to_decimal
 
@@ -22,8 +23,8 @@ class UpDownVolumeRatio(Indicator):
     """Advancing volume / declining volume; neutral 1.0 when declining volume is <= 0."""
 
     def __init__(self) -> None:
-        pass
+        self._rust = _tantra.RustUpDownVolumeRatio()
 
     def update(self, adv_volume: Decimal, dec_volume: Decimal) -> Decimal:
-        adv_volume, dec_volume = to_decimal(adv_volume), to_decimal(dec_volume)
-        return adv_volume / dec_volume if dec_volume > 0 else Decimal(1)
+        r: Decimal = self._rust.update(to_decimal(adv_volume), to_decimal(dec_volume))
+        return r

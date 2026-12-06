@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.types import to_decimal
 
@@ -26,7 +27,7 @@ class Trin(Indicator):
     """
 
     def __init__(self) -> None:
-        pass
+        self._rust = _tantra.RustTrin()
 
     def update(
         self,
@@ -35,12 +36,10 @@ class Trin(Indicator):
         adv_volume: Decimal,
         dec_volume: Decimal,
     ) -> Decimal:
-        advances, declines, adv_volume, dec_volume = (
+        r: Decimal = self._rust.update(
             to_decimal(advances),
             to_decimal(declines),
             to_decimal(adv_volume),
             to_decimal(dec_volume),
         )
-        if declines <= 0 or adv_volume <= 0 or dec_volume <= 0:
-            return Decimal(1)
-        return (advances / declines) / (adv_volume / dec_volume)
+        return r

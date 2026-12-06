@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.types import to_decimal
 
@@ -22,9 +23,8 @@ class AdvanceDeclineLine(Indicator):
     """Cumulative sum of (advances - declines); starts at the first bar's net advances."""
 
     def __init__(self) -> None:
-        self._total = Decimal(0)
+        self._rust = _tantra.RustAdvanceDeclineLine()
 
     def update(self, advances: Decimal, declines: Decimal) -> Decimal:
-        advances, declines = to_decimal(advances), to_decimal(declines)
-        self._total += advances - declines
-        return self._total
+        r: Decimal = self._rust.update(to_decimal(advances), to_decimal(declines))
+        return r

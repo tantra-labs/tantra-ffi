@@ -290,3 +290,89 @@ def test_golden_parity_batch2(case: dict) -> None:
         else:
             assert got is not None
             assert _r(got) == _r(Decimal(want))
+
+
+_B3_KINDS = (
+    "StochRsi", "ConnorsRsi", "Tsi", "Kdj", "KdjMixed", "CoppockCurve", "RelativeVigorIndex",
+    "ChandeKrollStop", "AdvanceDeclineLine", "McClellanOscillator", "Trin", "UpDownVolumeRatio",
+    "PutCallRatio",
+)  # fmt: skip
+_B3_CASES = [
+    c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B3_KINDS
+]
+_B3_DICT_KEYS = {
+    "StochRsi": ("k", "d"),
+    "Tsi": ("tsi", "signal"),
+    "Kdj": ("k", "d", "j"),
+    "KdjMixed": ("k", "d", "j"),
+    "RelativeVigorIndex": ("rvgi", "signal"),
+    "ChandeKrollStop": ("long_stop", "short_stop"),
+}
+
+
+@pytest.mark.parametrize("case", _B3_CASES, ids=[f"{c['indicator']}-{c['case']}" for c in _B3_CASES])
+def test_golden_parity_batch3(case: dict) -> None:
+    """Wheel StochRsi/ConnorsRsi/Tsi/Kdj/Coppock/RVGI/ChandeKroll and breadth indicators replay the golden vectors (root gap 0016)."""
+    from tantra.indicators.breadth import (
+        AdvanceDeclineLine,
+        McClellanOscillator,
+        PutCallRatio,
+        Trin,
+        UpDownVolumeRatio,
+    )
+    from tantra.indicators.momentum.connors_rsi import ConnorsRsi
+    from tantra.indicators.momentum.coppock_curve import CoppockCurve
+    from tantra.indicators.momentum.kdj import Kdj
+    from tantra.indicators.momentum.relative_vigor_index import RelativeVigorIndex
+    from tantra.indicators.momentum.stoch_rsi import StochRsi
+    from tantra.indicators.momentum.tsi import Tsi
+    from tantra.indicators.trend.chande_kroll_stop import ChandeKrollStop
+
+    kind, p = case["indicator"], case["params"]
+    makers = {
+        "StochRsi": lambda: StochRsi(
+            p["rsi_length"], p["stoch_length"], p["k_smooth"], p["d_smooth"]
+        ),
+        "ConnorsRsi": lambda: ConnorsRsi(p["rsi_length"], p["streak_length"], p["rank_length"]),
+        "Tsi": lambda: Tsi(p["long"], p["short"], p["signal"]),
+        "Kdj": lambda: Kdj(p["fastk"], p["slowk"], p["slowd"], p["slowk_ma"], p["slowd_ma"]),
+        "KdjMixed": lambda: Kdj(p["fastk"], p["slowk"], p["slowd"], p["slowk_ma"], p["slowd_ma"]),
+        "CoppockCurve": lambda: CoppockCurve(p["wma_length"], p["long_roc"], p["short_roc"]),
+        "RelativeVigorIndex": lambda: RelativeVigorIndex(p["length"]),
+        "ChandeKrollStop": lambda: ChandeKrollStop(p["p"], Decimal(p["x"]), p["q"]),
+        "AdvanceDeclineLine": lambda: AdvanceDeclineLine(),
+        "McClellanOscillator": lambda: McClellanOscillator(p["fast"], p["slow"]),
+        "Trin": lambda: Trin(),
+        "UpDownVolumeRatio": lambda: UpDownVolumeRatio(),
+        "PutCallRatio": lambda: PutCallRatio(p["smoothing"]),
+    }
+    breadth_keys = {
+        "AdvanceDeclineLine": ("advances", "declines"),
+        "McClellanOscillator": ("advances", "declines"),
+        "Trin": ("advances", "declines", "adv_volume", "dec_volume"),
+        "UpDownVolumeRatio": ("adv_volume", "dec_volume"),
+        "PutCallRatio": ("put_volume", "call_volume"),
+    }
+    ind = makers[kind]()
+    for i, (close, bar, want) in enumerate(
+        zip(case["closes"], case["bars"], case["values"], strict=True)
+    ):
+        o, h, lo, c = (Decimal(x) for x in bar)
+        if kind in breadth_keys:
+            got = ind.update(*(Decimal(case["inputs"][k][i]) for k in breadth_keys[kind]))
+        elif kind in ("Kdj", "KdjMixed", "ChandeKrollStop"):
+            got = ind.update(h, lo, c)
+        elif kind == "RelativeVigorIndex":
+            got = ind.update(o, h, lo, c)
+        else:
+            got = ind.update(Decimal(close))
+        if want is None:
+            assert got is None
+        elif isinstance(want, dict):
+            assert got is not None
+            vals = got if isinstance(got, tuple) else tuple(getattr(got, k) for k in _B3_DICT_KEYS[kind])
+            for v, k in zip(vals, _B3_DICT_KEYS[kind], strict=True):
+                assert _r(v) == _r(Decimal(want[k]))
+        else:
+            assert got is not None
+            assert _r(got) == _r(Decimal(want))

@@ -6,12 +6,11 @@
 
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import make_ma
 from tantra.types import to_decimal
 
 
@@ -20,7 +19,7 @@ from tantra.types import to_decimal
     "momentum",
     inputs=("high", "low", "close"),
     outputs=("k", "d", "j"),
-    warmup=lambda s: s._h.maxlen + s._k.period + s._d.period - 2,
+    warmup=lambda s: s.fastk + s.slowk + s.slowd - 2,
 )
 class Kdj(Indicator):
     """Stochastic KDJ: RSV over ``fastk`` bars, K = MA(RSV), D = MA(K), J = 3K - 2D.
@@ -38,24 +37,15 @@ class Kdj(Indicator):
         slowk_ma: str = "sma",
         slowd_ma: str = "sma",
     ) -> None:
-        self._h: deque[Decimal] = deque(maxlen=_check(fastk))
-        self._l: deque[Decimal] = deque(maxlen=fastk)
-        self._k = make_ma(slowk_ma, _check(slowk))
-        self._d = make_ma(slowd_ma, _check(slowd))
+        self.fastk = _check(fastk)
+        self.slowk = _check(slowk)
+        self.slowd = _check(slowd)
+        self._rust = _tantra.RustKdj(fastk, slowk, slowd, slowk_ma, slowd_ma)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal
     ) -> tuple[Decimal, Decimal, Decimal] | None:
-        high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
-        self._h.append(high)
-        self._l.append(low)
-        if self._h.maxlen is None or len(self._h) < self._h.maxlen:
-            return None
-        hh, ll = max(self._h), min(self._l)
-        k = self._k.update(
-            (close - ll) / (hh - ll) * Decimal(100) if hh != ll else Decimal(0)
+        r: tuple[Decimal, Decimal, Decimal] | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close)
         )
-        d = self._d.update(k) if k is not None else None
-        if k is None or d is None:
-            return None
-        return k, d, 3 * k - 2 * d
+        return r

@@ -6,10 +6,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.momentum.roc import Roc
-from tantra.indicators.moving_average.averages import Wma
 from tantra.types import to_decimal
 
 
@@ -27,12 +26,8 @@ class CoppockCurve(Indicator):
         self.wma_length = _check(wma_length)
         self.long_roc = _check(long_roc)
         self.short_roc = _check(short_roc)
-        self._a, self._b = Roc(long_roc), Roc(short_roc)
-        self._wma = Wma(wma_length)
+        self._rust = _tantra.RustCoppockCurve(wma_length, long_roc, short_roc)
 
     def update(self, close: Decimal) -> Decimal | None:
-        close = to_decimal(close)
-        a, b = self._a.update(close), self._b.update(close)
-        if a is None or b is None:
-            return None
-        return self._wma.update(a + b)
+        r: Decimal | None = self._rust.update(to_decimal(close))
+        return r
