@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
-from tantra.indicators._rolling import RollingLinReg
 from tantra.types import to_decimal
 
 
@@ -32,10 +32,9 @@ class LinearRegression(Indicator):
     """Linear regression channel over ``length`` closes.
 
     value = end of the least-squares line, slope per bar, upper/lower = value +/- deviation *
-    population std of the residuals. O(1) per update (``RollingLinReg``); NaN while a non-finite
-    or ``|v| > 1e150`` close is in the window. The residual std is ``sqrt(sse / n)`` with ``sse``
-    from running sums, so a near-perfect fit has std error up to ~2.9e-8 window standard
-    deviations.
+    population std of the residuals. Delegated to the Rust twin (root gap 0016): the residual std
+    is ``sqrt(sse / n)`` with ``sse`` summed from the fitted line (exact, no running-sum error
+    on near-perfect fits); non-finite input is rejected at the boundary.
     """
 
     def __init__(
@@ -54,20 +53,12 @@ class LinearRegression(Indicator):
             raise ValueError("deviations must be >= 0")
         self.length = length
         self.upper_deviation, self.lower_deviation = upper_deviation, lower_deviation
-        self._reg = RollingLinReg(length)
-        self._update = self._reg.update_raw
-        self._last = length - 1
+        self._rust = _tantra.RustLinearRegression(
+            length, upper_deviation, lower_deviation
+        )
 
     def update(self, x: Decimal) -> LinearRegressionValue | None:
-        fit = self._update(x)
-        if fit is None:
-            return None
-        intercept, slope, sse = fit
-        std = (sse / self.length).sqrt()
-        end = intercept + slope * self._last
-        return LinearRegressionValue(
-            end,
-            slope,
-            end + self.upper_deviation * std,
-            end - self.lower_deviation * std,
+        r: tuple[Decimal, Decimal, Decimal, Decimal] | None = self._rust.update(
+            to_decimal(x)
         )
+        return None if r is None else LinearRegressionValue(*r)

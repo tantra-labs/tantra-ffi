@@ -8,7 +8,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tantra import EMA, RSI, SMA
+from tantra import EMA, RSI, SMA, _tantra
 from tantra.bar import Bar
 from tantra.indicators import (
     FAMILIES,
@@ -41,7 +41,6 @@ from tantra.indicators import (
     make_ma,
 )
 from tantra.indicators._base import indicator
-from tantra.indicators._rolling import RollingMoments, RollingPairMoments
 from tantra.indicators.breadth import (
     AdvanceDeclineLine,
     McClellanOscillator,
@@ -866,13 +865,12 @@ def test_correlation_exact_and_nan() -> None:
     c3.update("5", "1")
     c3.update("5", "2")
     assert c3.update("5", "3") == Decimal(0)
-    # non-finite value in the window -> Decimal NaN
+    # non-finite input is rejected at the Rust boundary (root gap 0016; no NaN passthrough)
     c4 = Correlation(3)
     c4.update("1", "2")
     c4.update("2", "4")
-    v4 = c4.update(Decimal("NaN"), "8")
-    assert isinstance(v4, Decimal)
-    assert v4.is_nan()
+    with pytest.raises(_tantra.ConversionError):
+        c4.update(Decimal("NaN"), "8")
 
 
 def test_beta_and_covariance_exact() -> None:
@@ -919,7 +917,7 @@ def test_cross_family_rolling_consumers() -> None:
     z.update("20")
     assert isinstance(z.update("30"), Decimal)
     c = Correlation(3)
-    assert isinstance(c._rp, RollingPairMoments)  # consumes RollingPairMoments
+    assert hasattr(c, "_rust")  # delegates to Rust (root gap 0016)
     c.update("1", "2")
     c.update("2", "4")
     vc = c.update("3", "6")

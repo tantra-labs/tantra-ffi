@@ -7,6 +7,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
+    Alma, ChoppinessIndex, Correlation, FibonacciRetracement, HistoricalVolatility, HurstExponent,
+    KlingerOscillator, LinearRegression, VolatilityStop, WilliamsFractals,
     AccumulationDistribution, AdrPct, AdvanceDeclineLine, Adx, Aroon, Atr, AwesomeOscillator, Beta,
     BollingerBands, BollingerBandwidth, BollingerPercentB, Cci, ChaikinMoneyFlow,
     ChaikinOscillator, ChaikinVolatility, ChandeKrollStop, Cmo, ConnorsRsi, CoppockCurve,
@@ -1528,6 +1530,305 @@ impl RustPutCallRatio {
     }
 }
 
+// ---- Batch 4 (root gap 0016) ----
+
+type Quad<'py> = (
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+);
+
+#[pyclass(name = "RustAlma", module = "tantra._tantra")]
+pub struct RustAlma(Alma);
+
+#[pymethods]
+impl RustAlma {
+    #[new]
+    fn new(period: usize, offset: &Bound<'_, PyAny>, sigma: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let (offset, sigma) = (pydecimal_to_decimal(offset)?, pydecimal_to_decimal(sigma)?);
+        if offset < Decimal::ZERO || offset > Decimal::ONE {
+            return Err(PyValueError::new_err(format!(
+                "offset must be in [0, 1], got {offset}"
+            )));
+        }
+        if sigma <= Decimal::ZERO {
+            return Err(PyValueError::new_err(format!(
+                "sigma must be > 0, got {sigma}"
+            )));
+        }
+        Ok(Self(Alma::new(check_period(period)?, offset, sigma)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(x)?))
+    }
+}
+
+#[pyclass(name = "RustHurstExponent", module = "tantra._tantra")]
+pub struct RustHurstExponent(HurstExponent);
+
+#[pymethods]
+impl RustHurstExponent {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(HurstExponent::new(check_min("length", length, 8)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(close)?))
+    }
+}
+
+#[pyclass(name = "RustHistoricalVolatility", module = "tantra._tantra")]
+pub struct RustHistoricalVolatility(HistoricalVolatility);
+
+#[pymethods]
+impl RustHistoricalVolatility {
+    #[new]
+    fn new(length: usize, periods_per_year: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let ppy = pydecimal_to_decimal(periods_per_year)?;
+        if ppy <= Decimal::ZERO {
+            return Err(PyValueError::new_err("periods_per_year must be > 0"));
+        }
+        Ok(Self(HistoricalVolatility::new(check_period(length)?, ppy)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(close)?))
+    }
+}
+
+#[pyclass(name = "RustChoppinessIndex", module = "tantra._tantra")]
+pub struct RustChoppinessIndex(ChoppinessIndex);
+
+#[pymethods]
+impl RustChoppinessIndex {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(ChoppinessIndex::new(check_min("length", length, 2)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustCorrelation", module = "tantra._tantra")]
+pub struct RustCorrelation(Correlation);
+
+#[pymethods]
+impl RustCorrelation {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(Correlation::new(check_min("length", length, 2)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        benchmark: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_pair(pydecimal_to_decimal(close)?, pydecimal_to_decimal(benchmark)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustWilliamsFractals", module = "tantra._tantra")]
+pub struct RustWilliamsFractals(WilliamsFractals);
+
+#[pymethods]
+impl RustWilliamsFractals {
+    #[new]
+    fn new() -> Self {
+        Self(WilliamsFractals::new())
+    }
+
+    /// Returns `(up, down)` flags for bar `t-2`.
+    fn update(
+        &mut self,
+        high: &Bound<'_, PyAny>,
+        low: &Bound<'_, PyAny>,
+    ) -> PyResult<Option<(bool, bool)>> {
+        let r = self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?);
+        Ok(r.map(|v| (v.up, v.down)))
+    }
+}
+
+#[pyclass(name = "RustFibonacciRetracement", module = "tantra._tantra")]
+pub struct RustFibonacciRetracement(FibonacciRetracement);
+
+#[pymethods]
+impl RustFibonacciRetracement {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(FibonacciRetracement::new(check_period(length)?)))
+    }
+
+    /// Returns the seven levels for ratios `0, .236, .382, .5, .618, .786, 1`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Vec<Bound<'py, PyAny>>>> {
+        let r = self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?);
+        match r {
+            None => Ok(None),
+            Some(v) => v
+                .levels
+                .iter()
+                .map(|d| decimal_to_pydecimal(py, *d))
+                .collect::<PyResult<Vec<_>>>()
+                .map(Some),
+        }
+    }
+}
+
+#[pyclass(name = "RustLinearRegression", module = "tantra._tantra")]
+pub struct RustLinearRegression(LinearRegression);
+
+#[pymethods]
+impl RustLinearRegression {
+    #[new]
+    fn new(
+        length: usize,
+        upper_deviation: &Bound<'_, PyAny>,
+        lower_deviation: &Bound<'_, PyAny>,
+    ) -> PyResult<Self> {
+        let up = pydecimal_to_decimal(upper_deviation)?;
+        let lo = pydecimal_to_decimal(lower_deviation)?;
+        if up < Decimal::ZERO || lo < Decimal::ZERO {
+            return Err(PyValueError::new_err("deviations must be >= 0"));
+        }
+        Ok(Self(LinearRegression::new(
+            check_min("length", length, 2)?,
+            up,
+            lo,
+        )))
+    }
+
+    /// Returns `(value, slope, upper, lower)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Quad<'py>>> {
+        match self.0.update(pydecimal_to_decimal(x)?) {
+            None => Ok(None),
+            Some(v) => Ok(Some((
+                decimal_to_pydecimal(py, v.value)?,
+                decimal_to_pydecimal(py, v.slope)?,
+                decimal_to_pydecimal(py, v.upper)?,
+                decimal_to_pydecimal(py, v.lower)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustKlingerOscillator", module = "tantra._tantra")]
+pub struct RustKlingerOscillator(KlingerOscillator);
+
+#[pymethods]
+impl RustKlingerOscillator {
+    #[new]
+    fn new(fast: usize, slow: usize, signal: usize) -> PyResult<Self> {
+        Ok(Self(KlingerOscillator::new(
+            check_period(fast)?,
+            check_period(slow)?,
+            check_period(signal)?,
+        )))
+    }
+
+    /// Returns `(klinger, signal)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<(Bound<'py, PyAny>, Bound<'py, PyAny>)>> {
+        let r = self.0.update_hlcv(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(volume)?,
+        );
+        match r {
+            None => Ok(None),
+            Some(v) => Ok(Some((
+                decimal_to_pydecimal(py, v.klinger)?,
+                decimal_to_pydecimal(py, v.signal)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustVolatilityStop", module = "tantra._tantra")]
+pub struct RustVolatilityStop(VolatilityStop);
+
+#[pymethods]
+impl RustVolatilityStop {
+    #[new]
+    fn new(length: usize, mult: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let m = pydecimal_to_decimal(mult)?;
+        if m <= Decimal::ZERO {
+            return Err(PyValueError::new_err("mult must be > 0"));
+        }
+        Ok(Self(VolatilityStop::new(check_period(length)?, m)))
+    }
+
+    /// Returns `(stop, is_uptrend)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<(Bound<'py, PyAny>, bool)>> {
+        let r = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        match r {
+            None => Ok(None),
+            Some(v) => Ok(Some((decimal_to_pydecimal(py, v.value)?, v.up))),
+        }
+    }
+}
+
 pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustSma>()?;
     m.add_class::<RustRsi>()?;
@@ -1587,5 +1888,15 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustTrin>()?;
     m.add_class::<RustUpDownVolumeRatio>()?;
     m.add_class::<RustPutCallRatio>()?;
+    m.add_class::<RustAlma>()?;
+    m.add_class::<RustHurstExponent>()?;
+    m.add_class::<RustHistoricalVolatility>()?;
+    m.add_class::<RustChoppinessIndex>()?;
+    m.add_class::<RustCorrelation>()?;
+    m.add_class::<RustWilliamsFractals>()?;
+    m.add_class::<RustFibonacciRetracement>()?;
+    m.add_class::<RustLinearRegression>()?;
+    m.add_class::<RustKlingerOscillator>()?;
+    m.add_class::<RustVolatilityStop>()?;
     Ok(())
 }

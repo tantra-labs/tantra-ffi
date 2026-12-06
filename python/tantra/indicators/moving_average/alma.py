@@ -6,9 +6,9 @@
 
 from __future__ import annotations
 
-from collections import deque
-from decimal import ROUND_FLOOR, Decimal
+from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -18,7 +18,8 @@ from tantra.types import to_decimal
 class Alma(Indicator):
     """ALMA: Gaussian-weighted MA, w_i = exp(-(i-m)^2 / (2 s^2)), m = floor(offset*(n-1)), s = n/sigma.
 
-    i = 0 is the oldest bar in the window. Weights are normalised to sum to 1.
+    i = 0 is the oldest bar in the window. Weights are normalised to sum to 1. Delegated to the Rust twin (root gap 0016; exp is
+    computed in Rust ``Decimal``, parity tolerance 1e-12).
     """
 
     def __init__(
@@ -34,16 +35,8 @@ class Alma(Indicator):
         if sigma <= 0:
             raise ValueError(f"sigma must be > 0, got {sigma}")
         self.offset, self.sigma = offset, sigma
-        m = (offset * (period - 1)).to_integral_value(rounding=ROUND_FLOOR)
-        s = Decimal(period) / sigma
-        w = [(-((Decimal(i) - m) ** 2) / (2 * s * s)).exp() for i in range(period)]
-        tot = sum(w, Decimal(0))
-        self._w = [v / tot for v in w]
-        self._x: deque[Decimal] = deque(maxlen=period)
+        self._rust = _tantra.RustAlma(period, offset, sigma)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        self._x.append(x)
-        if len(self._x) < self.period:
-            return None
-        return sum((w * v for w, v in zip(self._w, self._x)), Decimal(0))
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r

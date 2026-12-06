@@ -376,3 +376,93 @@ def test_golden_parity_batch3(case: dict) -> None:
         else:
             assert got is not None
             assert _r(got) == _r(Decimal(want))
+
+
+_B4_KINDS = (
+    "Alma", "HurstExponent", "HistoricalVolatility", "ChoppinessIndex", "Correlation",
+    "WilliamsFractals", "FibonacciRetracement", "LinearRegression", "KlingerOscillator",
+    "VolatilityStop",
+)  # fmt: skip
+_B4_CASES = [
+    c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B4_KINDS
+]
+# Transcendental (exp/ln/log10) kinds are compared within the declared tolerance (generator
+# `_B4_TOL`); everything else is exact to 20 dp.
+_B4_TOL_KINDS = ("Alma", "HurstExponent", "HistoricalVolatility", "ChoppinessIndex")
+_B4_TOL = Decimal("1e-12")
+_B4_FIELDS = {
+    "WilliamsFractals": ("up", "down"),
+    "FibonacciRetracement": ("l0", "l236", "l382", "l500", "l618", "l786", "l1000"),
+    "LinearRegression": ("value", "slope", "upper", "lower"),
+    "KlingerOscillator": ("klinger", "signal"),
+    "VolatilityStop": ("value", "direction"),
+}
+
+
+def _b4_close(kind: str, got: Decimal, want: Decimal) -> bool:
+    if kind in _B4_TOL_KINDS:
+        return abs(got - want) <= _B4_TOL
+    return _r(got) == _r(want)
+
+
+@pytest.mark.parametrize("case", _B4_CASES, ids=[f"{c['indicator']}-{c['case']}" for c in _B4_CASES])
+def test_golden_parity_batch4(case: dict) -> None:
+    """Wheel Alma/Hurst/HistoricalVolatility/Choppiness/Correlation/Fractals/Fibonacci/LinReg/Klinger/VolatilityStop replay the golden vectors (root gap 0016)."""
+    from tantra.indicators.moving_average.alma import Alma
+    from tantra.indicators.statistical.correlation import Correlation
+    from tantra.indicators.statistical.hurst_exponent import HurstExponent
+    from tantra.indicators.support_resistance.fibonacci_retracement import (
+        FibonacciRetracement,
+    )
+    from tantra.indicators.support_resistance.williams_fractals import WilliamsFractals
+    from tantra.indicators.trend.linear_regression import LinearRegression
+    from tantra.indicators.volatility.choppiness_index import ChoppinessIndex
+    from tantra.indicators.volatility.historical_volatility import HistoricalVolatility
+    from tantra.indicators.volatility.volatility_stop import VolatilityStop
+    from tantra.indicators.volume.klinger_oscillator import KlingerOscillator
+
+    kind, p = case["indicator"], case["params"]
+    makers = {
+        "Alma": lambda: Alma(p["period"], Decimal(p["offset"]), Decimal(p["sigma"])),
+        "HurstExponent": lambda: HurstExponent(p["length"]),
+        "HistoricalVolatility": lambda: HistoricalVolatility(
+            p["length"], Decimal(p["periods_per_year"])
+        ),
+        "ChoppinessIndex": lambda: ChoppinessIndex(p["length"]),
+        "Correlation": lambda: Correlation(p["length"]),
+        "WilliamsFractals": lambda: WilliamsFractals(),
+        "FibonacciRetracement": lambda: FibonacciRetracement(p["length"]),
+        "LinearRegression": lambda: LinearRegression(
+            p["length"], Decimal(p["upper_deviation"]), Decimal(p["lower_deviation"])
+        ),
+        "KlingerOscillator": lambda: KlingerOscillator(p["fast"], p["slow"], p["signal"]),
+        "VolatilityStop": lambda: VolatilityStop(p["length"], Decimal(p["mult"])),
+    }
+    ind = makers[kind]()
+    vols = case.get("volumes")
+    bench = case.get("benchmarks")
+    for i, (close, bar, want) in enumerate(
+        zip(case["closes"], case["bars"], case["values"], strict=True)
+    ):
+        _, h, lo, c = (Decimal(x) for x in bar)
+        if kind in ("ChoppinessIndex", "VolatilityStop"):
+            got = ind.update(h, lo, c)
+        elif kind in ("WilliamsFractals", "FibonacciRetracement"):
+            got = ind.update(h, lo)
+        elif kind == "KlingerOscillator":
+            assert vols is not None
+            got = ind.update(h, lo, c, Decimal(vols[i]))
+        elif kind == "Correlation":
+            assert bench is not None
+            got = ind.update(Decimal(close), Decimal(bench[i]))
+        else:
+            got = ind.update(Decimal(close))
+        if want is None:
+            assert got is None
+            continue
+        assert got is not None
+        if kind in _B4_FIELDS:
+            for name in _B4_FIELDS[kind]:
+                assert _b4_close(kind, getattr(got, name), Decimal(want[name])), (kind, i, name)
+        else:
+            assert _b4_close(kind, got, Decimal(want)), (kind, i, got, want)

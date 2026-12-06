@@ -6,10 +6,10 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.types import to_decimal
 
@@ -35,18 +35,15 @@ class WilliamsFractals(Indicator):
     """
 
     def __init__(self) -> None:
-        self._h: deque[Decimal] = deque(maxlen=5)
-        self._l: deque[Decimal] = deque(maxlen=5)
+        self._rust = _tantra.RustWilliamsFractals()
 
     def update(self, high: Decimal, low: Decimal) -> WilliamsFractalsValue | None:
-        high, low = to_decimal(high), to_decimal(low)
-        self._h.append(high)
-        self._l.append(low)
-        if len(self._h) < 5:
+        r: tuple[bool, bool] | None = self._rust.update(
+            to_decimal(high), to_decimal(low)
+        )
+        if r is None:
             return None
-        h, l = self._h, self._l
-        up = all(h[2] > h[i] for i in (0, 1, 3, 4))
-        down = all(l[2] < l[i] for i in (0, 1, 3, 4))
+        up, down = r
         return WilliamsFractalsValue(
             Decimal(1) if up else Decimal(0),
             Decimal(1) if down else Decimal(0),

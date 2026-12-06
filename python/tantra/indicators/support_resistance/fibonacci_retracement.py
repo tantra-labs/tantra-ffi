@@ -6,10 +6,10 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -24,17 +24,6 @@ class FibonacciRetracementValue:
     l618: Decimal
     l786: Decimal
     l1000: Decimal
-
-
-_RATIOS = (
-    Decimal(0),
-    Decimal("0.236"),
-    Decimal("0.382"),
-    Decimal("0.5"),
-    Decimal("0.618"),
-    Decimal("0.786"),
-    Decimal(1),
-)
 
 
 @indicator(
@@ -52,15 +41,10 @@ class FibonacciRetracement(Indicator):
 
     def __init__(self, length: int = 100) -> None:
         self.length = _check(length)
-        self._h: deque[Decimal] = deque(maxlen=length)
-        self._l: deque[Decimal] = deque(maxlen=length)
+        self._rust = _tantra.RustFibonacciRetracement(length)
 
     def update(self, high: Decimal, low: Decimal) -> FibonacciRetracementValue | None:
-        high, low = to_decimal(high), to_decimal(low)
-        self._h.append(high)
-        self._l.append(low)
-        if len(self._h) < self.length:
-            return None
-        hi, lo = max(self._h), min(self._l)
-        rng = hi - lo
-        return FibonacciRetracementValue(*(hi - rng * r for r in _RATIOS))
+        levels: list[Decimal] | None = self._rust.update(
+            to_decimal(high), to_decimal(low)
+        )
+        return None if levels is None else FibonacciRetracementValue(*levels)
