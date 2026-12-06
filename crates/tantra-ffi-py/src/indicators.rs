@@ -1,4 +1,4 @@
-//! Streaming indicators (`Sma`, `Ema`, `Macd`, `Rsi`, `BollingerBands`, `Atr`, `Supertrend`, `WilliamsR`, `Aroon`, `Vortex`, `Donchian`, `AdrPct`, `Obv`) delegated to
+//! Streaming indicators (`Sma`, `Ema`, `Macd`, `Rsi`, `BollingerBands`, `Atr`, `Supertrend`, `WilliamsR`, `Aroon`, `Vortex`, `Donchian`, `AdrPct`, `Obv`, `Cci`, `ChaikinMoneyFlow`, `Cmo`) delegated to
 //! `tantra_market_indicators`. Decimals cross the boundary as `decimal.Decimal`
 //! objects converted through the helpers in `decimal.rs` (never floats).
 
@@ -7,8 +7,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
-    AdrPct, Aroon, Atr, BollingerBands, Donchian, Ema, EmaSeed, Indicator, Macd, Obv, Rsi, Sma,
-    Supertrend, Vortex, WilliamsR,
+    AdrPct, Aroon, Atr, BollingerBands, Cci, ChaikinMoneyFlow, Cmo, Donchian, Ema, EmaSeed,
+    Indicator, Macd, Obv, Rsi, Sma, Supertrend, Vortex, WilliamsR,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -431,6 +431,80 @@ impl RustObv {
     }
 }
 
+#[pyclass(name = "RustCci", module = "tantra._tantra")]
+pub struct RustCci(Cci);
+
+#[pymethods]
+impl RustCci {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Cci::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustChaikinMoneyFlow", module = "tantra._tantra")]
+pub struct RustChaikinMoneyFlow(ChaikinMoneyFlow);
+
+#[pymethods]
+impl RustChaikinMoneyFlow {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(ChaikinMoneyFlow::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlcv(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(volume)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustCmo", module = "tantra._tantra")]
+pub struct RustCmo(Cmo);
+
+#[pymethods]
+impl RustCmo {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Cmo::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update(pydecimal_to_decimal(x)?);
+        opt_dec(py, r)
+    }
+}
+
 pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustSma>()?;
     m.add_class::<RustRsi>()?;
@@ -445,5 +519,8 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustDonchian>()?;
     m.add_class::<RustAdrPct>()?;
     m.add_class::<RustObv>()?;
+    m.add_class::<RustCci>()?;
+    m.add_class::<RustChaikinMoneyFlow>()?;
+    m.add_class::<RustCmo>()?;
     Ok(())
 }

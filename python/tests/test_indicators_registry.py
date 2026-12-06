@@ -469,7 +469,7 @@ def test_cci_warm_then_decimal() -> None:
     assert c.update("10", "10", "10") is None
     v = c.update("20", "20", "20")
     assert isinstance(v, Decimal)
-    assert v == Decimal(5) / Decimal("0.075")
+    assert round(v, 20) == round(Decimal(5) / Decimal("0.075"), 20)
 
 
 def test_roc_warm_then_decimal() -> None:
@@ -652,7 +652,9 @@ def test_chaikin_money_flow_rolling_sum_decimal() -> None:
     assert isinstance(v, Decimal)
     assert v == Decimal(50) / Decimal(200)  # clv volumes 0 + 50 over window volume 200
     v2 = c.update("14", "8", "13", "100")  # window slides: clv volumes 50 + 400/6
-    assert v2 == (Decimal(50) + Decimal(400) / Decimal(6)) / Decimal(200)
+    assert round(v2, 20) == round(
+        (Decimal(50) + Decimal(400) / Decimal(6)) / Decimal(200), 20
+    )
 
 
 # --- volatility/volume supersession (ex 0006) -----------------------------

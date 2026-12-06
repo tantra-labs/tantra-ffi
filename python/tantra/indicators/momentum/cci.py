@@ -4,9 +4,9 @@
 # mirror: kernel-verbatim port (gap 0006)
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -23,16 +23,10 @@ class Cci(Indicator):
 
     def __init__(self, length: int = 20) -> None:
         self.length = _check(length)
-        self._w: deque[Decimal] = deque(maxlen=length)
+        self._rust = _tantra.RustCci(length)
 
     def update(self, high: Decimal, low: Decimal, close: Decimal) -> Decimal | None:
-        high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
-        self._w.append((high + low + close) / 3)
-        if len(self._w) < self.length:
-            return None
-        n = self.length
-        mean = sum(self._w, Decimal(0)) / n
-        mad = sum((abs(v - mean) for v in self._w), Decimal(0)) / n
-        return (
-            (self._w[-1] - mean) / (Decimal("0.015") * mad) if mad != 0 else Decimal(0)
+        r: Decimal | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close)
         )
+        return r

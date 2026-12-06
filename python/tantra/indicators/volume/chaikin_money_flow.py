@@ -8,10 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
-from tantra.indicators._rolling import RollingSum
 from tantra.indicators._util import check as _check
-from tantra.indicators.volume.accumulation_distribution import clv_volume
 from tantra.types import to_decimal
 
 
@@ -26,20 +25,12 @@ class ChaikinMoneyFlow(Indicator):
 
     def __init__(self, period: int = 20) -> None:
         self.period = _check(period)
-        self._mf = RollingSum(period)
-        self._vol = RollingSum(period)
+        self._rust = _tantra.RustChaikinMoneyFlow(period)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal, volume: Decimal
     ) -> Decimal | None:
-        high, low, close, volume = (
-            to_decimal(high),
-            to_decimal(low),
-            to_decimal(close),
-            to_decimal(volume),
+        r: Decimal | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close), to_decimal(volume)
         )
-        mf = self._mf.update(clv_volume(high, low, close, volume))
-        vol = self._vol.update(volume)
-        if mf is None or vol is None:
-            return None
-        return mf / vol if vol != 0 else Decimal(0)
+        return r
