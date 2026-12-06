@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import Ema
 from tantra.types import to_decimal
 
 
@@ -20,12 +20,8 @@ class Dema(Indicator):
 
     def __init__(self, period: int = 9) -> None:
         self.period = _check(period)
-        self._e1, self._e2 = Ema(period), Ema(period)
+        self._rust = _tantra.RustDema(period)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        e1 = self._e1.update(x)
-        if e1 is None:
-            return None
-        e2 = self._e2.update(e1)
-        return None if e2 is None else 2 * e1 - e2
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r

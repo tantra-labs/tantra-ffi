@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -26,16 +27,10 @@ class McGinleyDynamic(Indicator):
         if k <= 0:
             raise ValueError(f"k must be > 0, got {k}")
         self.k = k
+        self._rust = _tantra.RustMcGinleyDynamic(period, k)
         self.value: Decimal | None = None
 
     def update(self, x: Decimal) -> Decimal:
-        x = to_decimal(x)
-        if self.value is None:
-            self.value = x
-            return self.value
-        md = self.value
-        ratio = x / md if md > 0 else Decimal(1)
-        den = self.k * self.period * ratio**4
-        if den > 0:
-            self.value = md + (x - md) / den
+        self.value = self._rust.update(to_decimal(x))
+        assert self.value is not None
         return self.value

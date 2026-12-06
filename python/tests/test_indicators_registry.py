@@ -202,7 +202,9 @@ def test_wma_weights_newest_heaviest() -> None:
     w = Wma(3)
     assert w.update("10") is None
     assert w.update("20") is None
-    assert w.update("30") == Decimal(140) / Decimal(6)  # (1*10 + 2*20 + 3*30) / 6
+    got = w.update("30")  # (1*10 + 2*20 + 3*30) / 6, Rust Decimal keeps 28 places
+    assert got is not None
+    assert round(got, 20) == round(Decimal(140) / Decimal(6), 20)
 
 
 def test_rma_seeds_as_sma() -> None:

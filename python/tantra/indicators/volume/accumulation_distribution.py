@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.types import to_decimal
 
@@ -30,16 +31,13 @@ class AccumulationDistribution(Indicator):
     """Accumulation/distribution: cumulative close-location-value times volume (CLV = 0 when high == low)."""
 
     def __init__(self) -> None:
+        self._rust = _tantra.RustAccumulationDistribution()
         self.value = Decimal(0)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal, volume: Decimal
     ) -> Decimal:
-        high, low, close, volume = (
-            to_decimal(high),
-            to_decimal(low),
-            to_decimal(close),
-            to_decimal(volume),
+        self.value = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close), to_decimal(volume)
         )
-        self.value += clv_volume(high, low, close, volume)
         return self.value

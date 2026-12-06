@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import Sma
 from tantra.types import to_decimal
 
 
@@ -24,10 +24,8 @@ class AwesomeOscillator(Indicator):
     def __init__(self, fast: int = 5, slow: int = 34) -> None:
         self.fast = _check(fast)
         self.slow = _check(slow)
-        self._f, self._s = Sma(fast), Sma(slow)
+        self._rust = _tantra.RustAwesomeOscillator(fast, slow)
 
     def update(self, high: Decimal, low: Decimal) -> Decimal | None:
-        high, low = to_decimal(high), to_decimal(low)
-        m = (high + low) / 2
-        f, s = self._f.update(m), self._s.update(m)
-        return f - s if f is not None and s is not None else None
+        r: Decimal | None = self._rust.update(to_decimal(high), to_decimal(low))
+        return r

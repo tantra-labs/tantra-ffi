@@ -7,9 +7,10 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
-    AdrPct, Adx, Aroon, Atr, BollingerBands, Cci, ChaikinMoneyFlow, Cmo, Donchian, Ema, EmaSeed,
-    HullMa, Indicator, Macd, Obv, ParabolicSar, Rma, Roc, Rsi, Sma, Stochastic, Supertrend,
-    UltimateOscillator, Vortex, WilliamsR,
+    AccumulationDistribution, AdrPct, Adx, Aroon, Atr, AwesomeOscillator, BollingerBands, Cci,
+    ChaikinMoneyFlow, Cmo, Dema, Donchian, Ema, EmaSeed, ForceIndex, HullMa, Indicator, Kama, Lsma,
+    Macd, McGinleyDynamic, Momentum, Obv, ParabolicSar, PriceVolumeTrend, Rma, Roc, Rsi, Sma,
+    Stochastic, Supertrend, Tema, UltimateOscillator, Vortex, Vwma, WilliamsR, Wma,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -535,6 +536,213 @@ scalar_wrapper!(RustRoc, "RustRoc", Roc);
 scalar_wrapper!(RustHullMa, "RustHullMa", HullMa);
 scalar_wrapper!(RustRma, "RustRma", Rma);
 
+scalar_wrapper!(RustWma, "RustWma", Wma);
+scalar_wrapper!(RustDema, "RustDema", Dema);
+scalar_wrapper!(RustTema, "RustTema", Tema);
+scalar_wrapper!(RustMomentum, "RustMomentum", Momentum);
+
+#[pyclass(name = "RustKama", module = "tantra._tantra")]
+pub struct RustKama(Kama);
+
+#[pymethods]
+impl RustKama {
+    #[new]
+    fn new(period: usize, fast: usize, slow: usize) -> PyResult<Self> {
+        check_period(period)?;
+        if fast == 0 || fast >= slow {
+            return Err(PyValueError::new_err(format!(
+                "fast must be less than slow, got {fast} and {slow}"
+            )));
+        }
+        Ok(Self(Kama::new(period, fast, slow)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update(pydecimal_to_decimal(x)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustLsma", module = "tantra._tantra")]
+pub struct RustLsma(Lsma);
+
+#[pymethods]
+impl RustLsma {
+    #[new]
+    fn new(period: usize, offset: usize) -> PyResult<Self> {
+        if period < 2 {
+            return Err(PyValueError::new_err(format!(
+                "period must be >= 2, got {period}"
+            )));
+        }
+        Ok(Self(Lsma::new(period, offset)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update(pydecimal_to_decimal(x)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustMcGinleyDynamic", module = "tantra._tantra")]
+pub struct RustMcGinleyDynamic(McGinleyDynamic);
+
+#[pymethods]
+impl RustMcGinleyDynamic {
+    #[new]
+    fn new(period: usize, k: &Bound<'_, PyAny>) -> PyResult<Self> {
+        check_period(period)?;
+        let k = pydecimal_to_decimal(k)?;
+        if k <= Decimal::ZERO {
+            return Err(PyValueError::new_err(format!("k must be > 0, got {k}")));
+        }
+        Ok(Self(McGinleyDynamic::new(period, k)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let v = self
+            .0
+            .update(pydecimal_to_decimal(x)?)
+            .unwrap_or(Decimal::ZERO);
+        decimal_to_pydecimal(py, v)
+    }
+}
+
+#[pyclass(name = "RustVwma", module = "tantra._tantra")]
+pub struct RustVwma(Vwma);
+
+#[pymethods]
+impl RustVwma {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Vwma::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_cv(pydecimal_to_decimal(close)?, pydecimal_to_decimal(volume)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustAwesomeOscillator", module = "tantra._tantra")]
+pub struct RustAwesomeOscillator(AwesomeOscillator);
+
+#[pymethods]
+impl RustAwesomeOscillator {
+    #[new]
+    fn new(fast: usize, slow: usize) -> PyResult<Self> {
+        Ok(Self(AwesomeOscillator::new(
+            check_period(fast)?,
+            check_period(slow)?,
+        )))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustForceIndex", module = "tantra._tantra")]
+pub struct RustForceIndex(ForceIndex);
+
+#[pymethods]
+impl RustForceIndex {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(ForceIndex::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_cv(pydecimal_to_decimal(close)?, pydecimal_to_decimal(volume)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustPriceVolumeTrend", module = "tantra._tantra")]
+pub struct RustPriceVolumeTrend(PriceVolumeTrend);
+
+#[pymethods]
+impl RustPriceVolumeTrend {
+    #[new]
+    fn new() -> Self {
+        Self(PriceVolumeTrend::new())
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let v = self
+            .0
+            .update_cv(pydecimal_to_decimal(close)?, pydecimal_to_decimal(volume)?);
+        decimal_to_pydecimal(py, v)
+    }
+}
+
+#[pyclass(name = "RustAccumulationDistribution", module = "tantra._tantra")]
+pub struct RustAccumulationDistribution(AccumulationDistribution);
+
+#[pymethods]
+impl RustAccumulationDistribution {
+    #[new]
+    fn new() -> Self {
+        Self(AccumulationDistribution::new())
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let v = self.0.update_hlcv(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(volume)?,
+        );
+        decimal_to_pydecimal(py, v)
+    }
+}
+
 #[pyclass(name = "RustAdx", module = "tantra._tantra")]
 pub struct RustAdx(Adx);
 
@@ -689,5 +897,17 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustStochastic>()?;
     m.add_class::<RustParabolicSar>()?;
     m.add_class::<RustUltimateOscillator>()?;
+    m.add_class::<RustWma>()?;
+    m.add_class::<RustDema>()?;
+    m.add_class::<RustTema>()?;
+    m.add_class::<RustMomentum>()?;
+    m.add_class::<RustKama>()?;
+    m.add_class::<RustLsma>()?;
+    m.add_class::<RustMcGinleyDynamic>()?;
+    m.add_class::<RustVwma>()?;
+    m.add_class::<RustAwesomeOscillator>()?;
+    m.add_class::<RustForceIndex>()?;
+    m.add_class::<RustPriceVolumeTrend>()?;
+    m.add_class::<RustAccumulationDistribution>()?;
     Ok(())
 }

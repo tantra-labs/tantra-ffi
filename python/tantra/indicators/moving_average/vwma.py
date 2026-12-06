@@ -6,9 +6,9 @@
 
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -25,15 +25,8 @@ class Vwma(Indicator):
 
     def __init__(self, period: int = 20) -> None:
         self.period = _check(period)
-        self._cv: deque[Decimal] = deque(maxlen=period)
-        self._vol: deque[Decimal] = deque(maxlen=period)
+        self._rust = _tantra.RustVwma(period)
 
     def update(self, close: Decimal, volume: Decimal) -> Decimal | None:
-        close, volume = to_decimal(close), to_decimal(volume)
-        self._cv.append(close * volume)
-        self._vol.append(volume)
-        if len(self._cv) < self.period:
-            return None
-        num = sum(self._cv, Decimal(0))
-        vol = sum(self._vol, Decimal(0))
-        return close if vol == 0 else num / vol
+        r: Decimal | None = self._rust.update(to_decimal(close), to_decimal(volume))
+        return r

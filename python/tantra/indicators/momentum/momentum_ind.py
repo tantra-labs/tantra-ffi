@@ -4,9 +4,9 @@
 # mirror: kernel-verbatim port (gap 0006)
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -18,9 +18,8 @@ class Momentum(Indicator):
 
     def __init__(self, length: int = 10) -> None:
         self.length = _check(length)
-        self._w: deque[Decimal] = deque(maxlen=length + 1)
+        self._rust = _tantra.RustMomentum(length)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        self._w.append(x)
-        return x - self._w[0] if len(self._w) == self.length + 1 else None
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r

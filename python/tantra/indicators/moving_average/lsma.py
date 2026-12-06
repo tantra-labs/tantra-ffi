@@ -6,10 +6,10 @@
 
 from __future__ import annotations
 
-from collections import deque
 from collections.abc import Sequence
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.types import to_decimal
 
@@ -38,16 +38,11 @@ class Lsma(Indicator):
     def __init__(self, period: int = 25, offset: int = 0) -> None:
         if period < 2:
             raise ValueError(f"period must be >= 2, got {period}")
+        if offset < 0:
+            raise ValueError(f"offset must be >= 0, got {offset}")
         self.period, self.offset = period, offset
-        self._w: deque[Decimal] = deque(maxlen=period)
-        self._k = period - 1 - offset
+        self._rust = _tantra.RustLsma(period, offset)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        self._w.append(x)
-        if len(self._w) < self.period:
-            return None
-        if any(not v.is_finite() for v in self._w):
-            return Decimal("NaN")
-        b, m = linreg_fit(self._w)
-        return b + m * self._k
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r

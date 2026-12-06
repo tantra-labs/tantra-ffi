@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 from typing import Any  # mirror accommodation (gap 0006)
 
@@ -72,25 +71,17 @@ class Rma(Indicator):
 class Wma(Indicator):
     """Linearly weighted moving average (newest value has the largest weight).
 
-    Weights are ``1..period`` oldest to newest. Exact under ``Decimal``: a non-finite
-    value in the window makes the result NaN until it has left the window; totals are
-    then rebuilt exactly (the float-only drift/overflow guards are unnecessary here).
+    Weights are ``1..period`` oldest to newest. Exact under ``Decimal`` and delegated to the
+    Rust twin (root gap 0016); non-finite inputs are rejected at the boundary.
     """
 
     def __init__(self, period: int = 5) -> None:
         self.period = _check(period)
-        self._w: deque[Decimal] = deque(maxlen=period)
-        self._den = Decimal(period * (period + 1) // 2)
+        self._rust = _tantra.RustWma(period)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        self._w.append(x)
-        if len(self._w) < self.period:
-            return None
-        if any(not v.is_finite() for v in self._w):
-            return Decimal("NaN")
-        num = sum((k * v for k, v in enumerate(self._w, 1)), Decimal(0))
-        return num / self._den
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r
 
 
 _MA_KINDS = {"sma": Sma, "ema": Ema, "rma": Rma, "wma": Wma}

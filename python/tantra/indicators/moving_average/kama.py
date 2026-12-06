@@ -6,9 +6,9 @@
 
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -27,23 +27,11 @@ class Kama(Indicator):
         if not 0 < _check(fast) < _check(slow):
             raise ValueError(f"fast must be less than slow, got {fast} and {slow}")
         self.fast, self.slow = fast, slow
-        self._fa, self._sa = Decimal(2) / (fast + 1), Decimal(2) / (slow + 1)
-        self._w: deque[Decimal] = deque(maxlen=period + 1)
-        self._path = Decimal(0)  # sum of |diff| over the last `period` steps
+        self._rust = _tantra.RustKama(period, fast, slow)
         self.value: Decimal | None = None
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        w = self._w
-        if len(w) == self.period + 1:
-            self._path -= abs(w[1] - w[0])
-        if w:
-            self._path += abs(x - w[-1])
-        w.append(x)
-        if len(w) < self.period + 1:
-            return None
-        er = abs(x - w[0]) / self._path if self._path > Decimal(0) else Decimal(0)
-        sc = (er * (self._fa - self._sa) + self._sa) ** 2
-        prev = w[-2] if self.value is None else self.value
-        self.value = prev + sc * (x - prev)
-        return self.value
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        if r is not None:
+            self.value = r
+        return r

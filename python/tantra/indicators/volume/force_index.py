@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average import Ema
 from tantra.types import to_decimal
 
 
@@ -22,12 +22,8 @@ class ForceIndex(Indicator):
 
     def __init__(self, period: int = 13) -> None:
         self.period = _check(period)
-        self._ema = Ema(period)
-        self._prev: Decimal | None = None
+        self._rust = _tantra.RustForceIndex(period)
 
     def update(self, close: Decimal, volume: Decimal) -> Decimal | None:
-        close, volume = to_decimal(close), to_decimal(volume)
-        prev, self._prev = self._prev, close
-        if prev is None:
-            return None
-        return self._ema.update((close - prev) * volume)
+        r: Decimal | None = self._rust.update(to_decimal(close), to_decimal(volume))
+        return r

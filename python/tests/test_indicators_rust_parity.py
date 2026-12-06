@@ -156,3 +156,66 @@ def test_roc_zero_base_yields_none() -> None:
     assert ind.update(Decimal(0)) is None
     assert ind.update(Decimal(5)) is None  # base is 0: no value, as in Rust
     assert ind.update(Decimal(10)) == Decimal(100)
+
+
+_B1_KINDS = (
+    "WMA", "DEMA", "TEMA", "KAMA", "LSMA", "McGinleyDynamic", "VWMA", "Momentum",
+    "AwesomeOscillator", "ForceIndex", "PriceVolumeTrend", "AccumulationDistribution",
+)  # fmt: skip
+_B1_CASES = [
+    c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B1_KINDS
+]
+
+
+@pytest.mark.parametrize("case", _B1_CASES, ids=[f"{c['indicator']}-{c['case']}" for c in _B1_CASES])
+def test_golden_parity_batch1(case: dict) -> None:
+    """Wheel WMA/DEMA/TEMA/KAMA/LSMA/McGinley/VWMA/Momentum/AO/ForceIndex/PVT/A-D replay the golden vectors (root gap 0016)."""
+    from tantra.indicators.momentum.awesome_oscillator import AwesomeOscillator
+    from tantra.indicators.momentum.momentum_ind import Momentum
+    from tantra.indicators.moving_average import (
+        Dema,
+        Kama,
+        Lsma,
+        McGinleyDynamic,
+        Tema,
+        Vwma,
+        Wma,
+    )
+    from tantra.indicators.volume.accumulation_distribution import (
+        AccumulationDistribution,
+    )
+    from tantra.indicators.volume.force_index import ForceIndex
+    from tantra.indicators.volume.price_volume_trend import PriceVolumeTrend
+
+    kind, p = case["indicator"], case["params"]
+    makers = {
+        "WMA": lambda: Wma(p["period"]),
+        "DEMA": lambda: Dema(p["period"]),
+        "TEMA": lambda: Tema(p["period"]),
+        "KAMA": lambda: Kama(p["period"], p["fast"], p["slow"]),
+        "LSMA": lambda: Lsma(p["period"], p["offset"]),
+        "McGinleyDynamic": lambda: McGinleyDynamic(p["period"], Decimal(p["k"])),
+        "VWMA": lambda: Vwma(p["period"]),
+        "Momentum": lambda: Momentum(p["period"]),
+        "AwesomeOscillator": lambda: AwesomeOscillator(p["fast"], p["slow"]),
+        "ForceIndex": lambda: ForceIndex(p["period"]),
+        "PriceVolumeTrend": PriceVolumeTrend,
+        "AccumulationDistribution": AccumulationDistribution,
+    }
+    ind = makers[kind]()
+    vols = [Decimal(v) for v in case.get("volumes", ["0"] * len(case["values"]))]
+    for close, bar, vol, want in zip(case["closes"], case["bars"], vols, case["values"], strict=True):
+        h, lo, c = Decimal(bar[1]), Decimal(bar[2]), Decimal(bar[3])
+        if kind in ("VWMA", "ForceIndex", "PriceVolumeTrend"):
+            got = ind.update(Decimal(close), vol)
+        elif kind == "AwesomeOscillator":
+            got = ind.update(h, lo)
+        elif kind == "AccumulationDistribution":
+            got = ind.update(h, lo, c, vol)
+        else:
+            got = ind.update(Decimal(close))
+        if want is None:
+            assert got is None
+        else:
+            assert got is not None
+            assert _r(got) == _r(Decimal(want))
