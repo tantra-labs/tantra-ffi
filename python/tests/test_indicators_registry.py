@@ -210,7 +210,7 @@ def test_rma_seeds_as_sma() -> None:
     assert r.update("10") is None
     assert r.update("20") is None
     assert r.update("30") == Decimal(20)  # SMA seed over 10,20,30
-    assert r.update("40") == Decimal(80) / Decimal(3)  # (20*2 + 40) / 3
+    assert round(r.update("40") - Decimal(80) / Decimal(3), 20) == 0  # (20*2 + 40) / 3, 20dp
 
 
 def test_make_ma_kinds() -> None:

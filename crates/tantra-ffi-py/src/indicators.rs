@@ -7,8 +7,9 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
-    AdrPct, Aroon, Atr, BollingerBands, Cci, ChaikinMoneyFlow, Cmo, Donchian, Ema, EmaSeed,
-    Indicator, Macd, Obv, Rsi, Sma, Supertrend, Vortex, WilliamsR,
+    AdrPct, Adx, Aroon, Atr, BollingerBands, Cci, ChaikinMoneyFlow, Cmo, Donchian, Ema, EmaSeed,
+    HullMa, Indicator, Macd, Obv, ParabolicSar, Rma, Roc, Rsi, Sma, Stochastic, Supertrend,
+    UltimateOscillator, Vortex, WilliamsR,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -505,6 +506,165 @@ impl RustCmo {
     }
 }
 
+/// Single-`Decimal`-input indicators share one wrapper shape.
+macro_rules! scalar_wrapper {
+    ($name:ident, $py:literal, $ty:ty) => {
+        #[pyclass(name = $py, module = "tantra._tantra")]
+        pub struct $name($ty);
+
+        #[pymethods]
+        impl $name {
+            #[new]
+            fn new(period: usize) -> PyResult<Self> {
+                Ok(Self(<$ty>::new(check_period(period)?)))
+            }
+
+            fn update<'py>(
+                &mut self,
+                py: Python<'py>,
+                x: &Bound<'py, PyAny>,
+            ) -> PyResult<Option<Bound<'py, PyAny>>> {
+                let r = self.0.update(pydecimal_to_decimal(x)?);
+                opt_dec(py, r)
+            }
+        }
+    };
+}
+
+scalar_wrapper!(RustRoc, "RustRoc", Roc);
+scalar_wrapper!(RustHullMa, "RustHullMa", HullMa);
+scalar_wrapper!(RustRma, "RustRma", Rma);
+
+#[pyclass(name = "RustAdx", module = "tantra._tantra")]
+pub struct RustAdx(Adx);
+
+#[pymethods]
+impl RustAdx {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Adx::new(check_period(period)?)))
+    }
+
+    /// Returns `(adx, plus_di, minus_di)` once warmed up.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Band<'py>>> {
+        let adx = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        match (adx, self.0.plus_di(), self.0.minus_di()) {
+            (Some(a), Some(p), Some(m)) => Ok(Some((
+                decimal_to_pydecimal(py, a)?,
+                decimal_to_pydecimal(py, p)?,
+                decimal_to_pydecimal(py, m)?,
+            ))),
+            _ => Ok(None),
+        }
+    }
+}
+
+#[pyclass(name = "RustStochastic", module = "tantra._tantra")]
+pub struct RustStochastic(Stochastic);
+
+#[pymethods]
+impl RustStochastic {
+    #[new]
+    fn new(period: usize, d_period: usize) -> PyResult<Self> {
+        Ok(Self(Stochastic::new(
+            check_period(period)?,
+            check_period(d_period)?,
+        )))
+    }
+
+    /// Returns `(k, d)` where `d` is `None` until its SMA is primed.
+    #[allow(clippy::type_complexity)]
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<(Bound<'py, PyAny>, Option<Bound<'py, PyAny>>)>> {
+        match self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        ) {
+            None => Ok(None),
+            Some(v) => Ok(Some((decimal_to_pydecimal(py, v.k)?, opt_dec(py, v.d)?))),
+        }
+    }
+}
+
+#[pyclass(name = "RustParabolicSar", module = "tantra._tantra")]
+pub struct RustParabolicSar(ParabolicSar);
+
+#[pymethods]
+impl RustParabolicSar {
+    #[new]
+    fn new(
+        af_start: &Bound<'_, PyAny>,
+        af_step: &Bound<'_, PyAny>,
+        af_max: &Bound<'_, PyAny>,
+    ) -> PyResult<Self> {
+        let (a, s, m) = (
+            pydecimal_to_decimal(af_start)?,
+            pydecimal_to_decimal(af_step)?,
+            pydecimal_to_decimal(af_max)?,
+        );
+        if a <= Decimal::ZERO || s <= Decimal::ZERO || m < a {
+            return Err(PyValueError::new_err(
+                "need af_start > 0, af_step > 0 and af_max >= af_start",
+            ));
+        }
+        Ok(Self(ParabolicSar::with_start(a, s, m)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustUltimateOscillator", module = "tantra._tantra")]
+pub struct RustUltimateOscillator(UltimateOscillator);
+
+#[pymethods]
+impl RustUltimateOscillator {
+    #[new]
+    fn new() -> Self {
+        Self(UltimateOscillator::new())
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
 pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustSma>()?;
     m.add_class::<RustRsi>()?;
@@ -522,5 +682,12 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustCci>()?;
     m.add_class::<RustChaikinMoneyFlow>()?;
     m.add_class::<RustCmo>()?;
+    m.add_class::<RustRoc>()?;
+    m.add_class::<RustHullMa>()?;
+    m.add_class::<RustRma>()?;
+    m.add_class::<RustAdx>()?;
+    m.add_class::<RustStochastic>()?;
+    m.add_class::<RustParabolicSar>()?;
+    m.add_class::<RustUltimateOscillator>()?;
     Ok(())
 }

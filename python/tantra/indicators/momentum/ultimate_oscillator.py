@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._rolling import RollingSum
 from tantra.indicators._util import check as _check
@@ -28,12 +29,19 @@ class UltimateOscillator(Indicator):
     def __init__(self, fast: int = 7, middle: int = 14, slow: int = 28) -> None:
         self.fast, self.middle, self.slow = _check(fast), _check(middle), _check(slow)
         self._prev: Decimal | None = None
+        # The default 7/14/28 horizons delegate to the Rust twin (root gap 0016).
+        self._rust = (
+            _tantra.RustUltimateOscillator() if (fast, middle, slow) == (7, 14, 28) else None
+        )
         self._bp_fast, self._tr_fast = RollingSum(fast), RollingSum(fast)
         self._bp_middle, self._tr_middle = RollingSum(middle), RollingSum(middle)
         self._bp_slow, self._tr_slow = RollingSum(slow), RollingSum(slow)
 
     def update(self, high: Decimal, low: Decimal, close: Decimal) -> Decimal | None:
         high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
+        if self._rust is not None:
+            r: Decimal | None = self._rust.update(high, low, close)
+            return r
         prev, self._prev = self._prev, close
         if prev is None:
             return None

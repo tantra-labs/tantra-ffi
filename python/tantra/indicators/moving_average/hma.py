@@ -6,28 +6,23 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import Wma
 from tantra.types import to_decimal
 
 
 @indicator("hma", "moving_average", warmup=lambda s: s.period + s._root - 1)
 class Hma(Indicator):
-    """Hull MA: WMA(2*WMA(x, n//2) - WMA(x, n), floor(sqrt(n))) (TradingView ta.hma)."""
+    """Hull MA: WMA(2*WMA(x, n//2) - WMA(x, n), round(sqrt(n))) (TradingView ta.hma); delegates to the Rust twin (root gap 0016)."""
 
     def __init__(self, period: int = 9) -> None:
         self.period = _check(period)
-        self._root = max(1, int(Decimal(period).sqrt()))
-        self._half = Wma(max(1, period // 2))
-        self._full = Wma(period)
-        self._out = Wma(self._root)
+        self._root = max(1, int(Decimal(period).sqrt().to_integral_value(rounding=ROUND_HALF_UP)))
+        self._rust = _tantra.RustHullMa(period)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        h, f = self._half.update(x), self._full.update(x)
-        if h is None or f is None:
-            return None
-        return self._out.update(2 * h - f)
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r

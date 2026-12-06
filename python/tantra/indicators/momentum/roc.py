@@ -4,9 +4,9 @@
 # mirror: kernel-verbatim port (gap 0006)
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -16,17 +16,13 @@ from tantra.types import to_decimal
 class Roc(Indicator):
     """Rate of change (TradingView): 100 * (x - x[length]) / x[length], in percent.
 
-    A zero base value gives 0.
+    A zero base value gives no value (``None``), as in the Rust twin (root gap 0016).
     """
 
     def __init__(self, length: int = 9) -> None:
         self.length = _check(length)
-        self._w: deque[Decimal] = deque(maxlen=length + 1)
+        self._rust = _tantra.RustRoc(length)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        self._w.append(x)
-        if len(self._w) < self.length + 1:
-            return None
-        base = self._w[0]
-        return Decimal(100) * (x - base) / base if base != 0 else Decimal(0)
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r

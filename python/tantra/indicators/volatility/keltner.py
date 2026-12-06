@@ -28,12 +28,12 @@ class KeltnerValue:
     "volatility",
     inputs=("high", "low", "close"),
     outputs=("upper", "middle", "lower"),
-    warmup=lambda s: max(s.length, s.atr_length + 1),
+    warmup=lambda s: s.atr_length,
 )
 class Keltner(Indicator):
     """Keltner channels: EMA(close, length) +/- mult * Wilder ATR(atr_length) (TradingView defaults).
 
-    The EMA is SMA-seeded; ATR needs a previous close so it appears after ``atr_length + 1`` bars."""
+    The EMA is seeded with the first close (canonical Rust/golden semantics, root gap 0016); ATR includes the first bar's range (Rust semantics), so the first value appears after ``atr_length`` bars."""
 
     def __init__(
         self, length: int = 20, atr_length: int = 10, mult: Decimal = Decimal(2)
@@ -43,7 +43,7 @@ class Keltner(Indicator):
         if mult < 0:
             raise ValueError("mult must be >= 0")
         self.mult = mult
-        self._ema, self._atr = Ema(length), Atr(atr_length)
+        self._ema, self._atr = Ema(length, seed="first"), Atr(atr_length, include_first_bar=True)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal

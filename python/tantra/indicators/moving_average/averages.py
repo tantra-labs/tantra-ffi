@@ -58,16 +58,14 @@ class Rma(Indicator):
 
     def __init__(self, period: int = 14) -> None:
         self.period = _check(period)
-        self._seed = Sma(period)
+        self._rust = _tantra.RustRma(period)
         self.value: Decimal | None = None
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        if self.value is None:
-            self.value = self._seed.update(x)
-        else:
-            self.value = (self.value * (self.period - 1) + x) / self.period
-        return self.value
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        if r is not None:
+            self.value = r
+        return r
 
 
 @indicator("wma", "moving_average", warmup=lambda s: s.period)
