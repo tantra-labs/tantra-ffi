@@ -6,10 +6,10 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -36,18 +36,8 @@ class Aroon(Indicator):
 
     def __init__(self, length: int = 14) -> None:
         self.length = _check(length)
-        self._h: deque[Decimal] = deque(maxlen=length + 1)
-        self._l: deque[Decimal] = deque(maxlen=length + 1)
+        self._rust = _tantra.RustAroon(length)
 
     def update(self, high: Decimal, low: Decimal) -> AroonValue | None:
-        high, low = to_decimal(high), to_decimal(low)
-        self._h.append(high)
-        self._l.append(low)
-        if len(self._h) <= self.length:
-            return None
-        n = self.length
-        hh, ll = max(self._h), min(self._l)
-        since_h = next(i for i, v in enumerate(reversed(self._h)) if v == hh)
-        since_l = next(i for i, v in enumerate(reversed(self._l)) if v == ll)
-        up, down = Decimal(100) * (n - since_h) / n, Decimal(100) * (n - since_l) / n
-        return AroonValue(up, down, up - down)
+        r = self._rust.update(to_decimal(high), to_decimal(low))
+        return None if r is None else AroonValue(*r)

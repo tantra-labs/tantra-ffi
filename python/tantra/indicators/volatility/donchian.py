@@ -6,10 +6,10 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -33,13 +33,8 @@ class Donchian(Indicator):
 
     def __init__(self, period: int = 20) -> None:
         self.period = _check(period)
-        self._h: deque[Decimal] = deque(maxlen=period)
-        self._l: deque[Decimal] = deque(maxlen=period)
+        self._rust = _tantra.RustDonchian(period)
 
     def update(self, high: Decimal, low: Decimal) -> DonchianValue | None:
-        high, low = to_decimal(high), to_decimal(low)
-        self._h.append(high)
-        self._l.append(low)
-        if len(self._h) < self.period:
-            return None
-        return DonchianValue(max(self._h), min(self._l))
+        r = self._rust.update(to_decimal(high), to_decimal(low))
+        return None if r is None else DonchianValue(*r)

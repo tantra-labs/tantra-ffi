@@ -1,4 +1,4 @@
-//! Streaming indicators (`Sma`, `Ema`, `Macd`, `Rsi`, `BollingerBands`, `Atr`, `Supertrend`) delegated to
+//! Streaming indicators (`Sma`, `Ema`, `Macd`, `Rsi`, `BollingerBands`, `Atr`, `Supertrend`, `WilliamsR`, `Aroon`, `Vortex`, `Donchian`, `AdrPct`, `Obv`) delegated to
 //! `tantra_market_indicators`. Decimals cross the boundary as `decimal.Decimal`
 //! objects converted through the helpers in `decimal.rs` (never floats).
 
@@ -7,7 +7,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
-    Atr, BollingerBands, Ema, EmaSeed, Indicator, Macd, Rsi, Sma, Supertrend,
+    AdrPct, Aroon, Atr, BollingerBands, Donchian, Ema, EmaSeed, Indicator, Macd, Obv, Rsi, Sma,
+    Supertrend, Vortex, WilliamsR,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -249,6 +250,187 @@ impl RustSupertrend {
     }
 }
 
+fn opt_dec<'py>(py: Python<'py>, d: Option<Decimal>) -> PyResult<Option<Bound<'py, PyAny>>> {
+    d.map(|d| decimal_to_pydecimal(py, d)).transpose()
+}
+
+#[pyclass(name = "RustWilliamsR", module = "tantra._tantra")]
+pub struct RustWilliamsR(WilliamsR);
+
+#[pymethods]
+impl RustWilliamsR {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(WilliamsR::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustAroon", module = "tantra._tantra")]
+pub struct RustAroon(Aroon);
+
+#[pymethods]
+impl RustAroon {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Aroon::new(check_period(period)?)))
+    }
+
+    /// Returns `(up, down, oscillator)` once warmed up.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Band<'py>>> {
+        match self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?)
+        {
+            None => Ok(None),
+            Some(v) => Ok(Some((
+                decimal_to_pydecimal(py, v.up)?,
+                decimal_to_pydecimal(py, v.down)?,
+                decimal_to_pydecimal(py, v.up - v.down)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustVortex", module = "tantra._tantra")]
+pub struct RustVortex(Vortex);
+
+#[pymethods]
+impl RustVortex {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Vortex::new(check_period(period)?)))
+    }
+
+    /// Returns `(plus, minus)` once warmed up.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<(Bound<'py, PyAny>, Bound<'py, PyAny>)>> {
+        match self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        ) {
+            None => Ok(None),
+            Some(v) => Ok(Some((
+                decimal_to_pydecimal(py, v.vi_plus)?,
+                decimal_to_pydecimal(py, v.vi_minus)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustDonchian", module = "tantra._tantra")]
+pub struct RustDonchian(Donchian);
+
+#[pymethods]
+impl RustDonchian {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(Donchian::new(check_period(period)?)))
+    }
+
+    /// Returns `(upper, lower)` once warmed up.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<(Bound<'py, PyAny>, Bound<'py, PyAny>)>> {
+        match self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?)
+        {
+            None => Ok(None),
+            Some(v) => Ok(Some((
+                decimal_to_pydecimal(py, v.upper)?,
+                decimal_to_pydecimal(py, v.lower)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustAdrPct", module = "tantra._tantra")]
+pub struct RustAdrPct(AdrPct);
+
+#[pymethods]
+impl RustAdrPct {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        Ok(Self(AdrPct::new(check_period(period)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?);
+        opt_dec(py, r)
+    }
+}
+
+/// OBV wrapper: the Rust indicator consumes a core `Bar`, so close/volume are lifted into one
+/// (open/high/low = close, epoch timestamp; OBV reads only close and volume).
+#[pyclass(name = "RustObv", module = "tantra._tantra")]
+pub struct RustObv(Obv);
+
+#[pymethods]
+impl RustObv {
+    #[new]
+    fn new() -> Self {
+        Self(Obv::new())
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let c = crate::types::price_from_any(close)?;
+        let instrument = tantra_core::InstrumentId::try_new(tantra_core::Exchange::Nse, "OBV")
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let bar = tantra_core::Bar {
+            instrument,
+            open: c,
+            high: c,
+            low: c,
+            close: c,
+            volume: crate::types::quantity_from_any(volume)?,
+            timestamp: chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+        };
+        let v = self.0.update(&bar).unwrap_or(Decimal::ZERO);
+        decimal_to_pydecimal(py, v)
+    }
+}
+
 pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustSma>()?;
     m.add_class::<RustRsi>()?;
@@ -257,5 +439,11 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustMacd>()?;
     m.add_class::<RustAtr>()?;
     m.add_class::<RustSupertrend>()?;
+    m.add_class::<RustWilliamsR>()?;
+    m.add_class::<RustAroon>()?;
+    m.add_class::<RustVortex>()?;
+    m.add_class::<RustDonchian>()?;
+    m.add_class::<RustAdrPct>()?;
+    m.add_class::<RustObv>()?;
     Ok(())
 }

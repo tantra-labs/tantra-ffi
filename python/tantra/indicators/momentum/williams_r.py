@@ -4,9 +4,9 @@
 # mirror: kernel-verbatim port (gap 0006)
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -23,14 +23,10 @@ class WilliamsR(Indicator):
 
     def __init__(self, length: int = 14) -> None:
         self.length = _check(length)
-        self._h: deque[Decimal] = deque(maxlen=length)
-        self._l: deque[Decimal] = deque(maxlen=length)
+        self._rust = _tantra.RustWilliamsR(length)
 
     def update(self, high: Decimal, low: Decimal, close: Decimal) -> Decimal | None:
-        high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
-        self._h.append(high)
-        self._l.append(low)
-        if len(self._h) < self.length:
-            return None
-        hh, ll = max(self._h), min(self._l)
-        return Decimal(100) * (close - hh) / (hh - ll) if hh != ll else Decimal(-50)
+        r: Decimal | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close)
+        )
+        return r
