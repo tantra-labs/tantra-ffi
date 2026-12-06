@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.volatility._stats import RollingStd
+from tantra.types import to_decimal
 
 
 @indicator("standard_deviation", "volatility", warmup=lambda s: s.length)
@@ -19,8 +20,8 @@ class StandardDeviation(Indicator):
 
     def __init__(self, length: int = 5) -> None:
         self.length = _check(length)
-        self._s = RollingStd(length)
+        self._rust = _tantra.RustStandardDeviation(length)
 
     def update(self, close: Decimal) -> Decimal | None:
-        r = self._s.update(close)
-        return None if r is None else r[1]
+        r: Decimal | None = self._rust.update(to_decimal(close))
+        return r

@@ -7,10 +7,12 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use tantra_market_indicators::{
-    AccumulationDistribution, AdrPct, Adx, Aroon, Atr, AwesomeOscillator, BollingerBands, Cci,
-    ChaikinMoneyFlow, Cmo, Dema, Donchian, Ema, EmaSeed, ForceIndex, HullMa, Indicator, Kama, Lsma,
-    Macd, McGinleyDynamic, Momentum, Obv, ParabolicSar, PriceVolumeTrend, Rma, Roc, Rsi, Sma,
-    Stochastic, Supertrend, Tema, UltimateOscillator, Vortex, Vwma, WilliamsR, Wma,
+    AccumulationDistribution, AdrPct, Adx, Aroon, Atr, AwesomeOscillator, Beta, BollingerBandwidth,
+    BollingerBands, BollingerPercentB, Cci, ChaikinMoneyFlow, ChaikinOscillator, ChaikinVolatility,
+    Cmo, Covariance, Dema, Donchian, EaseOfMovement, Ema, EmaSeed, Envelope, ForceIndex, HullMa,
+    Indicator, Kama, Lsma, Macd, McGinleyDynamic, Momentum, Obv, ParabolicSar, PriceVolumeTrend,
+    Rma, Roc, Rsi, Sma, StandardDeviation, Stochastic, Supertrend, Tema, UltimateOscillator,
+    VolumeOscillator, Vortex, Vwma, WilliamsR, Wma, ZScore,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -873,6 +875,291 @@ impl RustUltimateOscillator {
     }
 }
 
+fn check_min(name: &str, v: usize, min: usize) -> PyResult<usize> {
+    if v < min {
+        return Err(PyValueError::new_err(format!(
+            "{name} must be >= {min}, got {v}"
+        )));
+    }
+    Ok(v)
+}
+
+fn check_mult(name: &str, v: Decimal) -> PyResult<Decimal> {
+    if v < Decimal::ZERO {
+        return Err(PyValueError::new_err(format!("{name} must be >= 0")));
+    }
+    Ok(v)
+}
+
+#[pyclass(name = "RustBollingerBandwidth", module = "tantra._tantra")]
+pub struct RustBollingerBandwidth(BollingerBandwidth);
+
+#[pymethods]
+impl RustBollingerBandwidth {
+    #[new]
+    fn new(period: usize, mult: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let k = check_mult("mult", pydecimal_to_decimal(mult)?)?;
+        Ok(Self(BollingerBandwidth::new(check_period(period)?, k)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(x)?))
+    }
+}
+
+#[pyclass(name = "RustBollingerPercentB", module = "tantra._tantra")]
+pub struct RustBollingerPercentB(BollingerPercentB);
+
+#[pymethods]
+impl RustBollingerPercentB {
+    #[new]
+    fn new(period: usize, mult: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let k = check_mult("mult", pydecimal_to_decimal(mult)?)?;
+        Ok(Self(BollingerPercentB::new(check_period(period)?, k)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(x)?))
+    }
+}
+
+#[pyclass(name = "RustEnvelope", module = "tantra._tantra")]
+pub struct RustEnvelope(Envelope);
+
+#[pymethods]
+impl RustEnvelope {
+    #[new]
+    fn new(length: usize, percent: &Bound<'_, PyAny>, ma_type: &str) -> PyResult<Self> {
+        let length = check_period(length)?;
+        let percent = check_mult("percent", pydecimal_to_decimal(percent)?)?;
+        match ma_type {
+            "sma" => Ok(Self(Envelope::new_sma(length, percent))),
+            "ema" => Ok(Self(Envelope::new_ema(length, percent))),
+            other => Err(PyValueError::new_err(format!(
+                "ma_type must be 'sma' or 'ema', got {other:?}"
+            ))),
+        }
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Band<'py>>> {
+        match self.0.update(pydecimal_to_decimal(x)?) {
+            None => Ok(None),
+            Some(b) => Ok(Some((
+                decimal_to_pydecimal(py, b.upper)?,
+                decimal_to_pydecimal(py, b.middle)?,
+                decimal_to_pydecimal(py, b.lower)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustStandardDeviation", module = "tantra._tantra")]
+pub struct RustStandardDeviation(StandardDeviation);
+
+#[pymethods]
+impl RustStandardDeviation {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(StandardDeviation::new(check_period(length)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(x)?))
+    }
+}
+
+#[pyclass(name = "RustZScore", module = "tantra._tantra")]
+pub struct RustZScore(ZScore);
+
+#[pymethods]
+impl RustZScore {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(ZScore::new(check_min("length", length, 2)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        x: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(x)?))
+    }
+}
+
+#[pyclass(name = "RustCovariance", module = "tantra._tantra")]
+pub struct RustCovariance(Covariance);
+
+#[pymethods]
+impl RustCovariance {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(Covariance::new(check_min("length", length, 2)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        benchmark: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_pair(pydecimal_to_decimal(close)?, pydecimal_to_decimal(benchmark)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustBeta", module = "tantra._tantra")]
+pub struct RustBeta(Beta);
+
+#[pymethods]
+impl RustBeta {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        Ok(Self(Beta::new(check_min("length", length, 2)?)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+        benchmark: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_pair(pydecimal_to_decimal(close)?, pydecimal_to_decimal(benchmark)?);
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustChaikinOscillator", module = "tantra._tantra")]
+pub struct RustChaikinOscillator(ChaikinOscillator);
+
+#[pymethods]
+impl RustChaikinOscillator {
+    #[new]
+    fn new(fast: usize, slow: usize) -> PyResult<Self> {
+        Ok(Self(ChaikinOscillator::new(
+            check_period(fast)?,
+            check_period(slow)?,
+        )))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlcv(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(volume)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustVolumeOscillator", module = "tantra._tantra")]
+pub struct RustVolumeOscillator(VolumeOscillator);
+
+#[pymethods]
+impl RustVolumeOscillator {
+    #[new]
+    fn new(short: usize, long: usize) -> PyResult<Self> {
+        Ok(Self(VolumeOscillator::new(
+            check_period(short)?,
+            check_period(long)?,
+        )))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        opt_dec(py, self.0.update(pydecimal_to_decimal(volume)?))
+    }
+}
+
+#[pyclass(name = "RustEaseOfMovement", module = "tantra._tantra")]
+pub struct RustEaseOfMovement(EaseOfMovement);
+
+#[pymethods]
+impl RustEaseOfMovement {
+    #[new]
+    fn new(period: usize, divisor: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let d = pydecimal_to_decimal(divisor)?;
+        if d <= Decimal::ZERO {
+            return Err(PyValueError::new_err(format!(
+                "divisor must be > 0, got {d}"
+            )));
+        }
+        Ok(Self(EaseOfMovement::new(check_period(period)?, d)))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self.0.update_hlv(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(volume)?,
+        );
+        opt_dec(py, r)
+    }
+}
+
+#[pyclass(name = "RustChaikinVolatility", module = "tantra._tantra")]
+pub struct RustChaikinVolatility(ChaikinVolatility);
+
+#[pymethods]
+impl RustChaikinVolatility {
+    #[new]
+    fn new(length: usize, roc_length: usize) -> PyResult<Self> {
+        Ok(Self(ChaikinVolatility::new(
+            check_period(length)?,
+            check_period(roc_length)?,
+        )))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let r = self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?);
+        opt_dec(py, r)
+    }
+}
+
 pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustSma>()?;
     m.add_class::<RustRsi>()?;
@@ -909,5 +1196,16 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustForceIndex>()?;
     m.add_class::<RustPriceVolumeTrend>()?;
     m.add_class::<RustAccumulationDistribution>()?;
+    m.add_class::<RustBollingerBandwidth>()?;
+    m.add_class::<RustBollingerPercentB>()?;
+    m.add_class::<RustEnvelope>()?;
+    m.add_class::<RustStandardDeviation>()?;
+    m.add_class::<RustZScore>()?;
+    m.add_class::<RustCovariance>()?;
+    m.add_class::<RustBeta>()?;
+    m.add_class::<RustChaikinOscillator>()?;
+    m.add_class::<RustVolumeOscillator>()?;
+    m.add_class::<RustEaseOfMovement>()?;
+    m.add_class::<RustChaikinVolatility>()?;
     Ok(())
 }

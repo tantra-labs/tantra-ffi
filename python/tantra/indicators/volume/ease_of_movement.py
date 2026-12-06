@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average import Sma
 from tantra.types import to_decimal
 
 
@@ -29,25 +29,12 @@ class EaseOfMovement(Indicator):
         if divisor <= 0:
             raise ValueError(f"divisor must be > 0, got {divisor}")
         self.divisor = divisor
-        self._sma = Sma(period)
-        self._prev: Decimal | None = None
+        self._rust = _tantra.RustEaseOfMovement(period, divisor)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal, volume: Decimal
     ) -> Decimal | None:
-        high, low, close, volume = (
-            to_decimal(high),
-            to_decimal(low),
-            to_decimal(close),
-            to_decimal(volume),
+        r: Decimal | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(volume)
         )
-        hl2 = (high + low) / 2
-        prev, self._prev = self._prev, hl2
-        if prev is None:
-            return None
-        eom = (
-            self.divisor * (hl2 - prev) * (high - low) / volume
-            if volume != 0
-            else Decimal(0)
-        )
-        return self._sma.update(eom)
+        return r

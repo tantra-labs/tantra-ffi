@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
-from tantra.indicators._rolling import RollingPairMoments
 from tantra.types import to_decimal
 
 
@@ -31,18 +31,8 @@ class Covariance(Indicator):
         if length < 2:
             raise ValueError(f"length must be >= 2, got {length}")
         self.length = length
-        self._rp = RollingPairMoments(length, ddof=1)
-        self._update = self._rp.update_raw
-        self._prev: tuple[Decimal, Decimal] | None = None
+        self._rust = _tantra.RustCovariance(length)
 
     def update(self, close: Decimal, benchmark: Decimal) -> Decimal | None:
-        close, benchmark = to_decimal(close), to_decimal(benchmark)
-        prev, self._prev = self._prev, (close, benchmark)
-        if prev is None:
-            return None
-        # simple_return inlined (hot path): cur / prev - 1, 0.0 when prev <= 0
-        m = self._update(
-            close / prev[0] - Decimal(1) if prev[0] > 0 else Decimal(0),
-            benchmark / prev[1] - Decimal(1) if prev[1] > 0 else Decimal(0),
-        )
-        return None if m is None else m[4]
+        r: Decimal | None = self._rust.update(to_decimal(close), to_decimal(benchmark))
+        return r

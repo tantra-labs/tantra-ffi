@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average import Ema
 from tantra.types import to_decimal
 
 
@@ -26,12 +26,8 @@ class VolumeOscillator(Indicator):
     def __init__(self, short: int = 5, long: int = 10) -> None:
         self.short = _check(short)
         self.long = _check(long)
-        self._s = Ema(short)
-        self._l = Ema(long)
+        self._rust = _tantra.RustVolumeOscillator(short, long)
 
     def update(self, volume: Decimal) -> Decimal | None:
-        volume = to_decimal(volume)
-        s, l = self._s.update(volume), self._l.update(volume)
-        if s is None or l is None:
-            return None
-        return Decimal(100) * (s - l) / l if l != 0 else Decimal(0)
+        r: Decimal | None = self._rust.update(to_decimal(volume))
+        return r

@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average.averages import Ema, Sma
 from tantra.types import to_decimal
 
 
@@ -41,12 +41,8 @@ class Envelope(Indicator):
         if ma_type not in ("sma", "ema"):
             raise ValueError(f"ma_type must be 'sma' or 'ema', got {ma_type!r}")
         self.percent, self.ma_type = percent, ma_type
-        self._ma = Sma(length) if ma_type == "sma" else Ema(length)
+        self._rust = _tantra.RustEnvelope(length, percent, ma_type)
 
     def update(self, close: Decimal) -> EnvelopeValue | None:
-        close = to_decimal(close)
-        m = self._ma.update(close)
-        if m is None:
-            return None
-        k = self.percent / Decimal(100)
-        return EnvelopeValue(m * (1 + k), m, m * (1 - k))
+        r = self._rust.update(to_decimal(close))
+        return None if r is None else EnvelopeValue(r[0], r[1], r[2])

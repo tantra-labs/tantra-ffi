@@ -841,7 +841,7 @@ def test_zscore_returns_decimal() -> None:
     v = z.update("30")
     assert isinstance(v, Decimal)
     sd = (Decimal(200) / Decimal(3)).sqrt()  # population stdev of 10, 20, 30
-    assert v == Decimal(10) / sd
+    assert round(v, 20) == round(Decimal(10) / sd, 20)  # Rust Decimal sqrt/division
     z2 = ZScore(2)
     assert z2.update("5") is None
     assert z2.update("5") == Decimal(0)  # zero stdev -> 0
@@ -914,7 +914,7 @@ def test_hurst_exponent_warm_then_decimal() -> None:
 
 def test_cross_family_rolling_consumers() -> None:
     z = ZScore(3)
-    assert isinstance(z._m, RollingMoments)  # consumes RollingMoments
+    assert hasattr(z, "_rust")  # delegates to Rust (root gap 0016)
     z.update("10")
     z.update("20")
     assert isinstance(z.update("30"), Decimal)
@@ -926,7 +926,7 @@ def test_cross_family_rolling_consumers() -> None:
     assert isinstance(vc, Decimal)
     assert vc == Decimal(1)
     b = Beta(2)
-    assert isinstance(b._rp, RollingPairMoments)
+    assert hasattr(b, "_rust")
     assert b.update("1", "1") is None
     assert b.update("2", "4") is None  # one return pair only: still warming
     assert isinstance(b.update("4", "8"), Decimal)

@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.volatility._stats import RollingStd
 from tantra.types import to_decimal
 
 
@@ -26,11 +26,8 @@ class BollingerBandwidth(Indicator):
         if mult < 0:
             raise ValueError("mult must be >= 0")
         self.mult = mult
-        self._s = RollingStd(period)
+        self._rust = _tantra.RustBollingerBandwidth(period, mult)
 
     def update(self, close: Decimal) -> Decimal | None:
-        r = self._s.update(close)
-        if r is None:
-            return None
-        mean, sd = r
-        return Decimal(0) if mean == 0 else Decimal(100) * 2 * self.mult * sd / mean
+        r: Decimal | None = self._rust.update(to_decimal(close))
+        return r

@@ -219,3 +219,74 @@ def test_golden_parity_batch1(case: dict) -> None:
         else:
             assert got is not None
             assert _r(got) == _r(Decimal(want))
+
+
+_B2_KINDS = (
+    "BollingerBandwidth", "BollingerPercentB", "Envelope", "EnvelopeEma", "StandardDeviation",
+    "ZScore", "Covariance", "Beta", "ChaikinOscillator", "VolumeOscillator", "EaseOfMovement",
+    "ChaikinVolatility",
+)  # fmt: skip
+_B2_CASES = [
+    c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B2_KINDS
+]
+
+
+@pytest.mark.parametrize("case", _B2_CASES, ids=[f"{c['indicator']}-{c['case']}" for c in _B2_CASES])
+def test_golden_parity_batch2(case: dict) -> None:
+    """Wheel Bollinger bandwidth/%B, Envelope, StdDev, ZScore, Covariance, Beta, Chaikin, VolOsc, EoM replay the golden vectors (root gap 0016)."""
+    from tantra.indicators.statistical.beta import Beta
+    from tantra.indicators.statistical.covariance import Covariance
+    from tantra.indicators.statistical.zscore import ZScore
+    from tantra.indicators.volatility.bollinger_bandwidth import BollingerBandwidth
+    from tantra.indicators.volatility.bollinger_percent_b import BollingerPercentB
+    from tantra.indicators.volatility.chaikin_volatility import ChaikinVolatility
+    from tantra.indicators.volatility.envelope import Envelope
+    from tantra.indicators.volatility.standard_deviation import StandardDeviation
+    from tantra.indicators.volume.chaikin_oscillator import ChaikinOscillator
+    from tantra.indicators.volume.ease_of_movement import EaseOfMovement
+    from tantra.indicators.volume.volume_oscillator import VolumeOscillator
+
+    kind, p = case["indicator"], case["params"]
+    makers = {
+        "BollingerBandwidth": lambda: BollingerBandwidth(p["period"], Decimal(p["mult"])),
+        "BollingerPercentB": lambda: BollingerPercentB(p["period"], Decimal(p["mult"])),
+        "Envelope": lambda: Envelope(p["length"], Decimal(p["percent"]), p["ma_type"]),
+        "EnvelopeEma": lambda: Envelope(p["length"], Decimal(p["percent"]), p["ma_type"]),
+        "StandardDeviation": lambda: StandardDeviation(p["length"]),
+        "ZScore": lambda: ZScore(p["length"]),
+        "Covariance": lambda: Covariance(p["length"]),
+        "Beta": lambda: Beta(p["length"]),
+        "ChaikinOscillator": lambda: ChaikinOscillator(p["fast"], p["slow"]),
+        "VolumeOscillator": lambda: VolumeOscillator(p["short"], p["long"]),
+        "EaseOfMovement": lambda: EaseOfMovement(p["period"], Decimal(p["divisor"])),
+        "ChaikinVolatility": lambda: ChaikinVolatility(p["length"], p["roc_length"]),
+    }
+    ind = makers[kind]()
+    n = len(case["values"])
+    vols = [Decimal(v) for v in case.get("volumes", ["0"] * n)]
+    bench = [Decimal(b) for b in case.get("benchmarks", ["0"] * n)]
+    for close, bar, vol, bm, want in zip(
+        case["closes"], case["bars"], vols, bench, case["values"], strict=True
+    ):
+        h, lo, c = Decimal(bar[1]), Decimal(bar[2]), Decimal(bar[3])
+        if kind in ("Covariance", "Beta"):
+            got = ind.update(Decimal(close), bm)
+        elif kind in ("ChaikinOscillator",):
+            got = ind.update(h, lo, c, vol)
+        elif kind == "EaseOfMovement":
+            got = ind.update(h, lo, c, vol)
+        elif kind == "VolumeOscillator":
+            got = ind.update(vol)
+        elif kind == "ChaikinVolatility":
+            got = ind.update(h, lo)
+        else:
+            got = ind.update(Decimal(close))
+        if want is None:
+            assert got is None
+        elif isinstance(want, dict):
+            assert got is not None
+            for name in ("upper", "middle", "lower"):
+                assert _r(getattr(got, name)) == _r(Decimal(want[name]))
+        else:
+            assert got is not None
+            assert _r(got) == _r(Decimal(want))

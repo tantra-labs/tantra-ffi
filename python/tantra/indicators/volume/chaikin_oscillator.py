@@ -8,10 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
-from tantra.indicators.moving_average import Ema
-from tantra.indicators.volume.accumulation_distribution import AccumulationDistribution
 from tantra.types import to_decimal
 
 
@@ -26,18 +25,12 @@ class ChaikinOscillator(Indicator):
 
     def __init__(self, fast: int = 3, slow: int = 10) -> None:
         self.fast, self.slow = _check(fast), _check(slow)
-        self._ad = AccumulationDistribution()
-        self._f, self._s = Ema(fast), Ema(slow)
+        self._rust = _tantra.RustChaikinOscillator(fast, slow)
 
     def update(
         self, high: Decimal, low: Decimal, close: Decimal, volume: Decimal
     ) -> Decimal | None:
-        high, low, close, volume = (
-            to_decimal(high),
-            to_decimal(low),
-            to_decimal(close),
-            to_decimal(volume),
+        r: Decimal | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close), to_decimal(volume)
         )
-        ad = self._ad.update(high, low, close, volume)
-        f, s = self._f.update(ad), self._s.update(ad)
-        return None if f is None or s is None else f - s
+        return r
