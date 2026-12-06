@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._rolling import RollingMoments
 from tantra.indicators._util import check as _check
@@ -44,11 +45,18 @@ class Bollinger(Indicator):
         if mult < 0 or self.mult_lower < 0:
             raise ValueError("band multipliers must be >= 0")
         self.mult = mult
-        self._m = RollingMoments(period)
-        self._update = self._m.update_raw
+        # Rust handle only when both bands use the same multiplier.
+        self._rust = (
+            _tantra.RustBollinger(period, mult) if self.mult_lower == mult else None
+        )
+        self._m = RollingMoments(period) if self._rust is None else None
 
     def update(self, x: Decimal) -> BollingerValue | None:
-        r = self._update(x)
+        if self._rust is not None:
+            b = self._rust.update(to_decimal(x))
+            return None if b is None else BollingerValue(b[0], b[1], b[2])
+        assert self._m is not None
+        r = self._m.update_raw(x)
         if r is None:
             return None
         mean, _, std = r

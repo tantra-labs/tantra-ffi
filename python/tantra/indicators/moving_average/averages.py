@@ -10,6 +10,7 @@ from collections import deque
 from decimal import Decimal
 from typing import Any  # mirror accommodation (gap 0006)
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -19,16 +20,11 @@ from tantra.types import to_decimal
 class Sma(Indicator):
     def __init__(self, period: int = 5) -> None:
         self.period = _check(period)
-        self._w: deque[Decimal] = deque(maxlen=period)
-        self._sum = Decimal(0)
+        self._rust = _tantra.RustSma(period)
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        if len(self._w) == self.period:
-            self._sum -= self._w[0]
-        self._w.append(x)
-        self._sum += x
-        return self._sum / self.period if len(self._w) == self.period else None
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        return r
 
 
 @indicator(

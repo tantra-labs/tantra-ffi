@@ -25,6 +25,7 @@ pub mod arrow_bridge;
 pub mod decimal;
 pub mod decision;
 pub mod error;
+pub mod indicators;
 pub mod inproc;
 pub mod market;
 pub mod metrics;
@@ -70,6 +71,7 @@ pub fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     inproc::init(m)?;
     metrics::init(m)?;
     options::init(m)?;
+    indicators::init(m)?;
     position::init(m)?;
     Ok(())
 }

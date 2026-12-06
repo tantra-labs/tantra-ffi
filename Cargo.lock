@@ -4318,6 +4318,7 @@ dependencies = [
  "tantra-exec-paper",
  "tantra-ledger",
  "tantra-market-finance",
+ "tantra-market-indicators",
  "tantra-risk",
  "tantra-runtime-api-rest",
  "thiserror 1.0.69",

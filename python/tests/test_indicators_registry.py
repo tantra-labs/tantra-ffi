@@ -392,7 +392,8 @@ def test_rsi_mixed_series_exact() -> None:
     assert r.update("30") == Decimal(100)
     v = r.update("10")
     assert isinstance(v, Decimal)
-    assert v == Decimal(100) - Decimal(100) / Decimal("1.5")  # avg_gain 5, avg_loss 10
+    # avg_gain 5, avg_loss 10; Rust-backed, parity contract is 20 dp (root gap 0016)
+    assert round(v, 20) == round(Decimal(100) - Decimal(100) / Decimal("1.5"), 20)
 
 
 def test_macd_consumes_ema_cross_family() -> None:
@@ -589,8 +590,9 @@ def test_bollinger_returns_bollinger_value_decimal() -> None:
     assert isinstance(v.lower, Decimal)
     assert v.middle == Decimal(20)
     sd = (Decimal(200) / Decimal(3)).sqrt()  # population std of 10, 20, 30
-    assert v.upper == Decimal(20) + 2 * sd
-    assert v.lower == Decimal(20) - 2 * sd
+    # Rust-backed, parity contract is 20 dp (root gap 0016)
+    assert round(v.upper, 20) == round(Decimal(20) + 2 * sd, 20)
+    assert round(v.lower, 20) == round(Decimal(20) - 2 * sd, 20)
 
 
 def test_donchian_returns_donchian_value_decimal() -> None:
