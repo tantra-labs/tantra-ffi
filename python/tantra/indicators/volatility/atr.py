@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -27,23 +28,13 @@ class Atr(Indicator):
     def __init__(self, period: int = 14, include_first_bar: bool = False) -> None:
         self.period = _check(period)
         self.include_first_bar = include_first_bar
-        self._prev_close: Decimal | None = None
-        self._trs: list[Decimal] = []
+        self._rust = _tantra.RustAtr(period, include_first_bar)
         self.value: Decimal | None = None
 
     def update(self, high: Decimal, low: Decimal, close: Decimal) -> Decimal | None:
-        high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
-        prev, self._prev_close = self._prev_close, close
-        if prev is None:
-            if not self.include_first_bar:
-                return None
-            tr = high - low
-        else:
-            tr = max(high - low, abs(high - prev), abs(low - prev))
-        if self.value is not None:
-            self.value = (self.value * (self.period - 1) + tr) / self.period
-        else:
-            self._trs.append(tr)
-            if len(self._trs) == self.period:
-                self.value = sum(self._trs, Decimal(0)) / self.period
+        r: Decimal | None = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close)
+        )
+        if r is not None:
+            self.value = r
         return self.value

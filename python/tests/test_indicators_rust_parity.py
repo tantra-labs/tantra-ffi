@@ -7,13 +7,13 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from tantra.indicators import Bollinger, Rsi, Sma
+from tantra.indicators import Bollinger, Ema, Macd, Rsi, Sma, Supertrend
 
 _FIXTURE = Path(__file__).parent / "golden" / "indicator_parity.json"
 _CASES = [
     c
     for c in json.loads(_FIXTURE.read_text())["cases"]
-    if c["indicator"] in ("SMA", "RSI", "BollingerBands")
+    if c["indicator"] in ("SMA", "RSI", "BollingerBands", "EMA", "MACD", "Supertrend")
 ]
 
 
@@ -28,16 +28,37 @@ def test_golden_parity(case: dict) -> None:
         ind = Sma(params["period"])
     elif kind == "RSI":
         ind = Rsi(params["period"])
+    elif kind == "EMA":
+        ind = Ema(params["period"], "first")
+    elif kind == "MACD":
+        ind = Macd(params["fast"], params["slow"], params["signal"], seed="first")
+    elif kind == "Supertrend":
+        ind = Supertrend(params["period"], Decimal(str(params["multiplier"])))
     else:
         ind = Bollinger(params["period"], Decimal(str(params["deviations"])))
+    if kind == "Supertrend":
+        assert len(case["bars"]) == len(case["values"])
+        for bar, want in zip(case["bars"], case["values"], strict=True):
+            got = ind.update(Decimal(bar[1]), Decimal(bar[2]), Decimal(bar[3]))
+            if want is None:
+                assert got is None
+            else:
+                assert got is not None
+                assert _r(got.value) == _r(Decimal(want))
+        return
     assert len(case["closes"]) == len(case["values"])
     for close, want in zip(case["closes"], case["values"], strict=True):
         got = ind.update(Decimal(close))
         if want is None:
             assert got is None
-        elif kind == "BollingerBands":
+        elif kind in ("BollingerBands", "MACD"):
             assert got is not None
-            for name in ("upper", "middle", "lower"):
+            names = (
+                ("upper", "middle", "lower")
+                if kind == "BollingerBands"
+                else ("macd", "signal", "histogram")
+            )
+            for name in names:
                 assert _r(getattr(got, name)) == _r(Decimal(want[name]))
         else:
             assert got is not None

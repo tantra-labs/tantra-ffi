@@ -42,17 +42,14 @@ class Ema(Indicator):
         if seed not in ("sma", "first"):
             raise ValueError(f"seed must be 'sma' or 'first', got {seed!r}")
         self.seed = seed
-        self._alpha = Decimal(2) / (period + 1)
-        self._seed = Sma(period) if seed == "sma" else None
+        self._rust = _tantra.RustEma(period, seed)
         self.value: Decimal | None = None
 
     def update(self, x: Decimal) -> Decimal | None:
-        x = to_decimal(x)
-        if self.value is None:
-            self.value = self._seed.update(x) if self._seed else x
-        else:
-            self.value = x * self._alpha + self.value * (1 - self._alpha)
-        return self.value
+        r: Decimal | None = self._rust.update(to_decimal(x))
+        if r is not None:
+            self.value = r
+        return r
 
 
 @indicator("rma", "moving_average", warmup=lambda s: s.period)

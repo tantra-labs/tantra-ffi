@@ -489,8 +489,9 @@ def test_supertrend_uses_wilder_atr_standin() -> None:
     assert isinstance(v, SupertrendValue)
     assert isinstance(v.value, Decimal)
     assert isinstance(v.direction, Decimal)
-    assert v.value == Decimal(20)  # upper band: hl2 14 + 2 * ATR 3
-    assert v.direction == Decimal(-1)  # starts in a downtrend (TradingView convention)
+    # Rust semantics (golden-paired): lower band hl2 14 - 2 * ATR 3 = 8; starts up when close >= lower band
+    assert v.value == Decimal(8)
+    assert v.direction == Decimal(1)
 
 
 # --- volatility/volume families (ex 0006) ---------------------------------
@@ -657,15 +658,14 @@ def test_chaikin_money_flow_rolling_sum_decimal() -> None:
 # --- volatility/volume supersession (ex 0006) -----------------------------
 
 
-def test_supertrend_uses_registered_volatility_atr() -> None:
-    st = Supertrend(3, Decimal(2))
-    assert isinstance(st._atr, Atr)  # consumes the registered volatility.atr.Atr
+def test_supertrend_delegates_to_rust_atr() -> None:
+    st = Supertrend(3, Decimal(2))  # ATR now lives inside the Rust Supertrend
     assert st.update("12", "10", "11") is None
     assert st.update("14", "11", "13") is None
     v = st.update("16", "12", "15")
     assert isinstance(v, SupertrendValue)
-    assert v.value == Decimal(20)  # upper band: hl2 14 + 2 * ATR 3
-    assert v.direction == Decimal(-1)
+    assert v.value == Decimal(8)
+    assert v.direction == Decimal(1)
 
 
 def test_atr_import_and_registry_same_class() -> None:
