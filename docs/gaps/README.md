@@ -18,6 +18,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0008](0008-arrow-decimal-rescale.md) | Arrow decimal export truncates silently; micros-only timestamps | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
+| [0015](0015-paper-session-negative-zero-position.md) | `PaperSession.positions()` returns `Decimal('-0')` after a flat round trip | low design-flaw | open |
 
 ## Closed Gaps
 
