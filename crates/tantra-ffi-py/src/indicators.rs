@@ -777,6 +777,97 @@ impl RustMfi {
     }
 }
 
+#[pyclass(name = "RustKst", module = "tantra._tantra")]
+pub struct RustKst(tantra_market_indicators::Kst);
+
+#[pymethods]
+impl RustKst {
+    #[new]
+    fn new(roc: [usize; 4], sma: [usize; 4], signal: usize) -> PyResult<Self> {
+        tantra_market_indicators::Kst::with_periods(roc, sma, signal)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Returns `(kst, signal)` once both exist.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Pair<'py>>> {
+        match self.0.update_kst(pydecimal_to_decimal(close)?) {
+            None => Ok(None),
+            Some(v) => Ok(Some(dec2(py, v.kst, v.signal)?)),
+        }
+    }
+}
+
+#[pyclass(name = "RustFisher", module = "tantra._tantra")]
+pub struct RustFisher(tantra_market_indicators::FisherTransform);
+
+#[pymethods]
+impl RustFisher {
+    #[new]
+    fn new(length: usize) -> PyResult<Self> {
+        tantra_market_indicators::FisherTransform::try_new(length)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Returns `(fisher, trigger)` once warmed up.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Pair<'py>>> {
+        match self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?)
+        {
+            None => Ok(None),
+            Some(v) => Ok(Some(dec2(py, v.fisher, v.trigger)?)),
+        }
+    }
+}
+
+#[pyclass(name = "RustVwap", module = "tantra._tantra")]
+pub struct RustVwap(tantra_market_indicators::Vwap);
+
+#[pymethods]
+impl RustVwap {
+    #[new]
+    fn new(band_mult: &Bound<'_, PyAny>) -> PyResult<Self> {
+        tantra_market_indicators::Vwap::with_band_mult(pydecimal_to_decimal(band_mult)?)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Returns `(vwap, upper, lower)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        volume: &Bound<'py, PyAny>,
+        ts: i64,
+    ) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyAny>, Bound<'py, PyAny>)> {
+        let v = self.0.update_hlcv_ts(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            pydecimal_to_decimal(volume)?,
+            ts,
+        );
+        Ok((
+            decimal_to_pydecimal(py, v.vwap)?,
+            decimal_to_pydecimal(py, v.upper)?,
+            decimal_to_pydecimal(py, v.lower)?,
+        ))
+    }
+}
+
 #[pyclass(name = "RustAdx", module = "tantra._tantra")]
 pub struct RustAdx(Adx);
 
@@ -1928,5 +2019,8 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustKlingerOscillator>()?;
     m.add_class::<RustVolatilityStop>()?;
     m.add_class::<RustMfi>()?;
+    m.add_class::<RustKst>()?;
+    m.add_class::<RustFisher>()?;
+    m.add_class::<RustVwap>()?;
     Ok(())
 }

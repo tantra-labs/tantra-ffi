@@ -484,3 +484,50 @@ def test_golden_parity_batch5(case: dict) -> None:
         else:
             assert got is not None
             assert _r(got) == _r(Decimal(want))
+
+
+_B6A_KINDS = ("KST", "FisherTransform", "VWAP")
+_B6A_CASES = [c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B6A_KINDS]
+
+
+@pytest.mark.parametrize(
+    "case", _B6A_CASES, ids=[f"{c['indicator']}-{c['case']}" for c in _B6A_CASES]
+)
+def test_golden_parity_batch6a(case: dict) -> None:
+    """Wheel Kst/FisherTransform/Vwap (Rust-delegated) replay the golden vectors (root gap 0016)."""
+    from tantra.indicators.momentum.fisher_transform import FisherTransform
+    from tantra.indicators.momentum.kst import Kst
+    from tantra.indicators.volume.vwap import Vwap
+
+    kind = case["indicator"]
+    params = case["params"]
+    tol = Decimal("1e-12")
+    if kind == "KST":
+        ind = Kst(*params["roc"], *params["sma"], params["signal"])
+    elif kind == "FisherTransform":
+        ind = FisherTransform(params["length"])
+    else:
+        ind = Vwap(Decimal(params["band_mult"]))
+    vols = case.get("volumes")
+    tss = case.get("timestamps")
+    for i, (close, bar, want) in enumerate(
+        zip(case["closes"], case["bars"], case["values"], strict=True)
+    ):
+        _, h, lo, c = (Decimal(x) for x in bar)
+        if kind == "KST":
+            got = ind.update(Decimal(close))
+        elif kind == "FisherTransform":
+            got = ind.update(h, lo)
+        else:
+            assert vols is not None and tss is not None
+            got = ind.update(h, lo, c, Decimal(vols[i]), tss[i])
+        if want is None:
+            assert got is None
+            continue
+        assert got is not None
+        for name, w in want.items():
+            g = getattr(got, name)
+            if kind == "KST":
+                assert _r(g) == _r(Decimal(w)), (i, name)
+            else:
+                assert abs(g - Decimal(w)) <= tol, (kind, i, name, g, w)

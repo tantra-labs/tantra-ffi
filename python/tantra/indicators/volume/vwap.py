@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
-from tantra.indicators._india import ist_session_day
 from tantra.types import to_decimal
 
 
@@ -38,8 +38,7 @@ class Vwap(Indicator):
         if band_mult < 0:
             raise ValueError(f"band_mult must be >= 0, got {band_mult}")
         self.band_mult = band_mult
-        self._day: int | None = None
-        self._v = self._pv = self._pv2 = Decimal(0)
+        self._rust = _tantra.RustVwap(band_mult)
 
     @property
     def warmup(self) -> None:
@@ -50,22 +49,11 @@ class Vwap(Indicator):
     def update(
         self, high: Decimal, low: Decimal, close: Decimal, volume: Decimal, ts: int
     ) -> VwapValue:
-        high, low, close, volume = (
+        vw, upper, lower = self._rust.update(
             to_decimal(high),
             to_decimal(low),
             to_decimal(close),
             to_decimal(volume),
+            int(ts),
         )
-        day = ist_session_day(int(ts))
-        if day != self._day:
-            self._day = day
-            self._v = self._pv = self._pv2 = Decimal(0)
-        tp = (high + low + close) / 3
-        self._v += volume
-        self._pv += tp * volume
-        self._pv2 += tp * tp * volume
-        if self._v == 0:
-            return VwapValue(tp, tp, tp)
-        vw = self._pv / self._v
-        sd = (max(Decimal(0), self._pv2 / self._v - vw * vw)).sqrt()
-        return VwapValue(vw, vw + self.band_mult * sd, vw - self.band_mult * sd)
+        return VwapValue(vw, upper, lower)
