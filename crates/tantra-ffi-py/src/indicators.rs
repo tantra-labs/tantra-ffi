@@ -9,14 +9,15 @@ use rust_decimal::Decimal;
 use tantra_market_indicators::{
     AccumulationDistribution, AdrPct, AdvanceDeclineLine, Adx, Alma, Aroon, Atr, AwesomeOscillator,
     Beta, BollingerBands, BollingerBandwidth, BollingerPercentB, Cci, ChaikinMoneyFlow,
-    ChaikinOscillator, ChaikinVolatility, ChandeKrollStop, ChoppinessIndex, Cmo, ConnorsRsi,
-    CoppockCurve, Correlation, Covariance, Dema, Donchian, EaseOfMovement, Ema, EmaSeed, Envelope,
-    FibonacciRetracement, ForceIndex, HistoricalVolatility, HullMa, HurstExponent, Indicator, Kama,
-    Kdj, KdjMa, KlingerOscillator, LinearRegression, Lsma, Macd, McClellanOscillator,
-    McGinleyDynamic, Mfi, Momentum, Obv, ParabolicSar, PriceVolumeTrend, PutCallRatio,
-    RelativeVigorIndex, Rma, Roc, Rsi, Sma, StandardDeviation, StochRsi, Stochastic, Supertrend,
-    Tema, Trin, Tsi, UltimateOscillator, UpDownVolumeRatio, VolatilityStop, VolumeOscillator,
-    Vortex, Vwma, WilliamsFractals, WilliamsR, Wma, ZScore,
+    ChaikinOscillator, ChaikinVolatility, ChandeKrollStop, ChandelierExit, ChoppinessIndex, Cmo,
+    ConnorsRsi, CoppockCurve, Correlation, Covariance, Dema, Donchian, EaseOfMovement, Ema,
+    EmaSeed, Envelope, FibonacciRetracement, ForceIndex, HistoricalVolatility, HullMa,
+    HurstExponent, Indicator, Kama, Kdj, KdjMa, KeltnerChannels, KlingerOscillator,
+    LinearRegression, Lsma, Macd, McClellanOscillator, McGinleyDynamic, Mfi, Momentum, Obv,
+    ParabolicSar, PriceVolumeTrend, PutCallRatio, RelativeVigorIndex, Rma, Roc, Rsi, Sma,
+    StandardDeviation, StochRsi, Stochastic, Supertrend, Tema, Trin, Tsi, UltimateOscillator,
+    UpDownVolumeRatio, VolatilityStop, VolumeOscillator, Vortex, Vwma, WilliamsFractals, WilliamsR,
+    Wma, ZScore,
 };
 
 fn check_period(period: usize) -> PyResult<usize> {
@@ -1074,6 +1075,77 @@ impl RustCpr {
             decimal_to_pydecimal(py, v.tc)?,
             decimal_to_pydecimal(py, v.width)?,
         ))
+    }
+}
+
+#[pyclass(name = "RustKeltner", module = "tantra._tantra")]
+pub struct RustKeltner(KeltnerChannels);
+
+#[pymethods]
+impl RustKeltner {
+    #[new]
+    fn new(length: usize, atr_length: usize, mult: &Bound<'_, PyAny>) -> PyResult<Self> {
+        KeltnerChannels::with_periods(length, atr_length, pydecimal_to_decimal(mult)?)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Returns `(upper, middle, lower)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Triple<'py>>> {
+        match self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        ) {
+            None => Ok(None),
+            Some(v) => Ok(Some((
+                decimal_to_pydecimal(py, v.upper)?,
+                decimal_to_pydecimal(py, v.middle)?,
+                decimal_to_pydecimal(py, v.lower)?,
+            ))),
+        }
+    }
+}
+
+#[pyclass(name = "RustChandelier", module = "tantra._tantra")]
+pub struct RustChandelier(ChandelierExit);
+
+#[pymethods]
+impl RustChandelier {
+    #[new]
+    fn new(period: usize, mult: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let period = check_period(period)?;
+        let mult = pydecimal_to_decimal(mult)?;
+        if mult < Decimal::ZERO {
+            return Err(PyValueError::new_err(format!(
+                "mult must be >= 0, got {mult}"
+            )));
+        }
+        Ok(Self(ChandelierExit::new(period, mult)))
+    }
+
+    /// Returns `(long_stop, short_stop)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Pair<'py>>> {
+        match self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        ) {
+            None => Ok(None),
+            Some(v) => Ok(Some(dec2(py, v.long_stop, v.short_stop)?)),
+        }
     }
 }
 
@@ -2235,6 +2307,8 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustMassIndex>()?;
     m.add_class::<RustElderRay>()?;
     m.add_class::<RustCpr>()?;
+    m.add_class::<RustKeltner>()?;
+    m.add_class::<RustChandelier>()?;
     m.add_class::<RustIchimoku>()?;
     m.add_class::<RustPivotPoints>()?;
     Ok(())

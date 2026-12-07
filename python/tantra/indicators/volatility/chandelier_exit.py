@@ -8,6 +8,7 @@ from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.indicators.volatility.atr import Atr
@@ -31,7 +32,9 @@ class ChandelierExit(Indicator):
     """Chandelier Exit: ``long_stop = highest_high(period) - mult * ATR``,
     ``short_stop = lowest_low(period) + mult * ATR``.
 
-    Defaults match Wilder/Rust ``Atr`` seeding (``include_first_bar=True``).
+    Defaults match Wilder/Rust ``Atr`` seeding (``include_first_bar=True``) and are
+    delegated to the Rust ``ChandelierExit`` twin (root gap 0016). The non-default
+    ``include_first_bar=False`` has no Rust equivalent and stays Python-composed.
     """
 
     def __init__(
@@ -46,7 +49,12 @@ class ChandelierExit(Indicator):
             raise ValueError(f"mult must be >= 0, got {mult}")
         self.mult = mult
         self.include_first_bar = include_first_bar
-        self._atr = Atr(period, include_first_bar=include_first_bar)
+        self._rust: _tantra.RustChandelier | None = (
+            _tantra.RustChandelier(period, mult) if include_first_bar else None
+        )
+        self._atr: Atr | None = (
+            None if include_first_bar else Atr(period, include_first_bar=False)
+        )
         self._h: deque[Decimal] = deque(maxlen=period)
         self._l: deque[Decimal] = deque(maxlen=period)
         self.value: ChandelierExitValue | None = None
@@ -55,6 +63,13 @@ class ChandelierExit(Indicator):
         self, high: Decimal, low: Decimal, close: Decimal
     ) -> ChandelierExitValue | None:
         high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
+        if self._rust is not None:
+            r = self._rust.update(high, low, close)
+            if r is None:
+                return None
+            self.value = ChandelierExitValue(*r)
+            return self.value
+        assert self._atr is not None
         self._h.append(high)
         self._l.append(low)
         atr = self._atr.update(high, low, close)

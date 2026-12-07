@@ -626,3 +626,35 @@ def test_golden_parity_batch8(case: dict) -> None:
         else:
             for name, w in want.items():
                 assert abs(getattr(got, name) - Decimal(w)) <= tol, (kind, i, name)
+
+
+def test_keltner_chandelier_delegate_and_distinct_lengths() -> None:
+    """Keltner/ChandelierExit are Rust-delegated (golden replay in test_golden_parity_delegated, root gap 0016 batch 9)."""
+    from tantra import _tantra
+    from tantra.indicators.moving_average.averages import Ema
+    from tantra.indicators.volatility.atr import Atr
+
+    assert isinstance(Keltner()._rust, _tantra.RustKeltner)
+    assert isinstance(ChandelierExit()._rust, _tantra.RustChandelier)
+    assert ChandelierExit(include_first_bar=False)._rust is None
+
+    # distinct ema length / atr length vs. the Python Ema+Atr composition
+    k = Keltner(5, 3, Decimal(2))
+    ema, atr = Ema(5, seed="first"), Atr(3, include_first_bar=True)
+    for i in range(30):
+        c = Decimal(100 + (i * 7) % 11)
+        h, lo = c + 2, c - 1
+        got = k.update(h, lo, c)
+        m, a = ema.update(c), atr.update(h, lo, c)
+        if m is None or a is None:
+            assert got is None
+            continue
+        assert got is not None
+        assert abs(got.middle - m) <= Decimal("1e-12")
+        assert abs(got.upper - (m + 2 * a)) <= Decimal("1e-12")
+        assert abs(got.lower - (m - 2 * a)) <= Decimal("1e-12")
+
+    with pytest.raises(ValueError, match="mult must be >= 0"):
+        Keltner(mult=Decimal(-1))
+    with pytest.raises(ValueError, match="mult must be >= 0"):
+        ChandelierExit(mult=Decimal(-1))
