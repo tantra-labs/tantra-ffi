@@ -763,6 +763,11 @@ def test_williams_fractals_warm_then_value() -> None:
     assert v2.down == Decimal(0)
 
 
+def _q(d: Decimal) -> Decimal:
+    # Rust-delegated levels keep 28 decimal places; compare at 20 dp like the golden parity tests.
+    return d.quantize(Decimal(1).scaleb(-20))
+
+
 def test_pivot_points_session_anchor() -> None:
     p = PivotPoints()
     assert p.warmup is None
@@ -773,13 +778,13 @@ def test_pivot_points_session_anchor() -> None:
     assert isinstance(v, PivotPointsValue)
     pp = (Decimal(22) + Decimal(10) + Decimal(21)) / 3
     rng = Decimal(22) - Decimal(10)
-    assert v.pp == pp
-    assert v.r1 == 2 * pp - Decimal(10)
-    assert v.s1 == 2 * pp - Decimal(22)
-    assert v.r2 == pp + rng
-    assert v.s2 == pp - rng
-    assert v.r3 == Decimal(22) + 2 * (pp - Decimal(10))
-    assert v.s3 == Decimal(10) - 2 * (Decimal(22) - pp)
+    assert _q(v.pp) == _q(pp)
+    assert _q(v.r1) == _q(2 * pp - Decimal(10))
+    assert _q(v.s1) == _q(2 * pp - Decimal(22))
+    assert _q(v.r2) == _q(pp + rng)
+    assert _q(v.s2) == _q(pp - rng)
+    assert _q(v.r3) == _q(Decimal(22) + 2 * (pp - Decimal(10)))
+    assert _q(v.s3) == _q(Decimal(10) - 2 * (Decimal(22) - pp))
     # levels stay fixed for the rest of the session (same object)
     assert p.update("26", "13", "25", day2) is v
     with pytest.raises(ValueError):

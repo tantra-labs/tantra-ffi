@@ -868,6 +868,99 @@ impl RustVwap {
     }
 }
 
+#[pyclass(name = "RustIchimoku", module = "tantra._tantra")]
+pub struct RustIchimoku(tantra_market_indicators::Ichimoku);
+
+#[pymethods]
+impl RustIchimoku {
+    #[new]
+    fn new(tenkan: usize, kijun: usize, senkou_b: usize, displacement: usize) -> PyResult<Self> {
+        tantra_market_indicators::Ichimoku::with_displacement(tenkan, kijun, senkou_b, displacement)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Returns `(span_a, span_b)` once warm.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Pair<'py>>> {
+        match self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?)
+        {
+            None => Ok(None),
+            Some(v) => Ok(Some(dec2(py, v.span_a, v.span_b)?)),
+        }
+    }
+}
+
+type Septet<'py> = (
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+);
+
+#[pyclass(name = "RustPivotPoints", module = "tantra._tantra")]
+pub struct RustPivotPoints(tantra_market_indicators::PivotPoints);
+
+#[pymethods]
+impl RustPivotPoints {
+    #[new]
+    fn new(mode: &str) -> PyResult<Self> {
+        use tantra_market_indicators::PivotStyle;
+        let style = match mode {
+            "standard" => PivotStyle::Classic,
+            "fibonacci" => PivotStyle::Fibonacci,
+            "camarilla" => PivotStyle::Camarilla,
+            "woodie" => PivotStyle::Woodie,
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "unknown pivot mode {other:?}"
+                )));
+            }
+        };
+        Ok(Self(tantra_market_indicators::PivotPoints::new(style)))
+    }
+
+    /// Returns `(pp, r1, r2, r3, s1, s2, s3)` once the first session has closed.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+        ts: i64,
+    ) -> PyResult<Option<Septet<'py>>> {
+        let Some(v) = self.0.update_hlc_ts(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+            ts,
+        ) else {
+            return Ok(None);
+        };
+        let (Some(r3), Some(s3)) = (v.r3, v.s3) else {
+            return Err(PyValueError::new_err("pivot level r3/s3 unavailable"));
+        };
+        Ok(Some((
+            decimal_to_pydecimal(py, v.pivot)?,
+            decimal_to_pydecimal(py, v.r1)?,
+            decimal_to_pydecimal(py, v.r2)?,
+            decimal_to_pydecimal(py, r3)?,
+            decimal_to_pydecimal(py, v.s1)?,
+            decimal_to_pydecimal(py, v.s2)?,
+            decimal_to_pydecimal(py, s3)?,
+        )))
+    }
+}
+
 #[pyclass(name = "RustAdx", module = "tantra._tantra")]
 pub struct RustAdx(Adx);
 
@@ -2022,5 +2115,7 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustKst>()?;
     m.add_class::<RustFisher>()?;
     m.add_class::<RustVwap>()?;
+    m.add_class::<RustIchimoku>()?;
+    m.add_class::<RustPivotPoints>()?;
     Ok(())
 }

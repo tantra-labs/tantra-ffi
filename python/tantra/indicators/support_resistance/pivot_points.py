@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
-from tantra.indicators._india import ist_session_day
 from tantra.types import to_decimal
 
 MODES = ("standard", "fibonacci", "camarilla", "woodie")
@@ -44,56 +44,30 @@ class PivotPoints(Indicator):
     fibonacci: R1..R3 = P + 0.382/0.618/1.0*R, S1..S3 = P - same.
     camarilla: R1..R3 = C + 1.1*R/12, /6, /4; S1..S3 = C - same (pp = P).
     woodie: P=(H+L+2C)/4 (no next-open available), other levels as standard.
+    Delegated to the Rust twin (root gap 0016).
     """
 
     def __init__(self, mode: str = "standard") -> None:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
         self.mode = mode
-        self._day: int | None = None
-        self._h = self._l = self._c = Decimal(0)
+        self._rust = _tantra.RustPivotPoints(mode)
+        self._raw: tuple[Decimal, ...] | None = None
         self._levels: PivotPointsValue | None = None
 
     @property
     def warmup(self) -> None:
         return None  # session-dependent: first value on the first bar of the second session
 
-    def _compute(self, h: Decimal, l: Decimal, c: Decimal) -> PivotPointsValue:
-        r = h - l
-        if self.mode == "woodie":
-            p = (h + l + 2 * c) / 4
-        else:
-            p = (h + l + c) / 3
-        if self.mode in ("standard", "woodie"):
-            return PivotPointsValue(
-                p, 2 * p - l, p + r, h + 2 * (p - l), 2 * p - h, p - r, l - 2 * (h - p)
-            )
-        if self.mode == "fibonacci":
-            return PivotPointsValue(
-                p,
-                p + Decimal("0.382") * r,
-                p + Decimal("0.618") * r,
-                p + r,
-                p - Decimal("0.382") * r,
-                p - Decimal("0.618") * r,
-                p - r,
-            )
-        k = Decimal("1.1") * r
-        return PivotPointsValue(
-            p, c + k / 12, c + k / 6, c + k / 4, c - k / 12, c - k / 6, c - k / 4
-        )
-
     def update(
         self, high: Decimal, low: Decimal, close: Decimal, ts: int
     ) -> PivotPointsValue | None:
-        high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
-        day = ist_session_day(int(ts))
-        if self._day is None:
-            self._day, self._h, self._l = day, high, low
-        elif day != self._day:
-            self._levels = self._compute(self._h, self._l, self._c)
-            self._day, self._h, self._l = day, high, low
-        else:
-            self._h, self._l = max(self._h, high), min(self._l, low)
-        self._c = close
+        r = self._rust.update(
+            to_decimal(high), to_decimal(low), to_decimal(close), int(ts)
+        )
+        if r is None:
+            return None
+        # levels are fixed within a session: keep returning the same object
+        if r != self._raw:
+            self._raw, self._levels = r, PivotPointsValue(*r)
         return self._levels

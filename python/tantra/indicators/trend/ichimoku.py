@@ -6,9 +6,9 @@
 
 from __future__ import annotations
 
-from collections import deque
 from decimal import Decimal
 
+from tantra import _tantra
 from tantra.indicators._base import Indicator, indicator
 from tantra.indicators._util import check as _check
 from tantra.types import to_decimal
@@ -19,12 +19,12 @@ from tantra.types import to_decimal
     "trend",
     inputs=("high", "low"),
     outputs=("span_a", "span_b"),
-    warmup=lambda s: max(s._n) + s._spans.maxlen - 1,
+    warmup=lambda s: max(s._n) + s._disp - 1,
 )
 class Ichimoku(Indicator):
     """Ichimoku cloud as plotted on the current bar: spans computed ``displacement - 1``
     bars earlier (the standard convention, matching Jesse). ``update`` returns
-    ``(span_a, span_b)`` or ``None`` until warm."""
+    ``(span_a, span_b)`` or ``None`` until warm. Delegated to the Rust twin (root gap 0016)."""
 
     def __init__(
         self,
@@ -34,19 +34,8 @@ class Ichimoku(Indicator):
         displacement: int = 26,
     ) -> None:
         self._n = (_check(tenkan), _check(kijun), _check(senkou_b))
-        self._h: deque[Decimal] = deque(maxlen=max(self._n))
-        self._l: deque[Decimal] = deque(maxlen=max(self._n))
-        self._spans: deque[tuple[Decimal, Decimal]] = deque(maxlen=_check(displacement))
-
-    def _mid(self, n: int) -> Decimal:
-        return (max(list(self._h)[-n:]) + min(list(self._l)[-n:])) / 2
+        self._disp = _check(displacement)
+        self._rust = _tantra.RustIchimoku(tenkan, kijun, senkou_b, displacement)
 
     def update(self, high: Decimal, low: Decimal) -> tuple[Decimal, Decimal] | None:
-        high, low = to_decimal(high), to_decimal(low)
-        self._h.append(high)
-        self._l.append(low)
-        if self._h.maxlen is None or len(self._h) < self._h.maxlen:
-            return None
-        tenkan, kijun, senkou_b = (self._mid(n) for n in self._n)
-        self._spans.append(((tenkan + kijun) / 2, senkou_b))
-        return self._spans[0] if len(self._spans) == self._spans.maxlen else None
+        return self._rust.update(to_decimal(high), to_decimal(low))

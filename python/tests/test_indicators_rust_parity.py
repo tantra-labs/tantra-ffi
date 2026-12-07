@@ -531,3 +531,47 @@ def test_golden_parity_batch6a(case: dict) -> None:
                 assert _r(g) == _r(Decimal(w)), (i, name)
             else:
                 assert abs(g - Decimal(w)) <= tol, (kind, i, name, g, w)
+
+
+_B7_KINDS = ("Ichimoku", "PivotPoints")
+_B7_CASES = [
+    c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B7_KINDS
+]
+
+
+@pytest.mark.parametrize(
+    "case",
+    _B7_CASES,
+    ids=[
+        f"{c['indicator']}-{c['case']}-{sorted(c['params'].values())}"
+        for c in _B7_CASES
+    ],
+)
+def test_golden_parity_batch7(case: dict) -> None:
+    """Wheel Ichimoku/PivotPoints (Rust-delegated) replay the golden vectors exactly (root gap 0016)."""
+    from tantra.indicators.support_resistance.pivot_points import PivotPoints
+    from tantra.indicators.trend.ichimoku import Ichimoku
+
+    kind = case["indicator"]
+    params = case["params"]
+    ind = Ichimoku(**params) if kind == "Ichimoku" else PivotPoints(params["mode"])
+    tss = case.get("timestamps")
+    for i, (bar, want) in enumerate(zip(case["bars"], case["values"], strict=True)):
+        _, h, lo, c = (Decimal(x) for x in bar)
+        if kind == "Ichimoku":
+            got = ind.update(h, lo)
+            if want is None:
+                assert got is None, i
+                continue
+            assert got is not None
+            for name, g in zip(("span_a", "span_b"), got, strict=True):
+                assert _r(g) == _r(Decimal(want[name])), (i, name)
+        else:
+            assert tss is not None
+            pv = ind.update(h, lo, c, tss[i])
+            if want is None:
+                assert pv is None, i
+                continue
+            assert pv is not None
+            for name, w in want.items():
+                assert _r(getattr(pv, name)) == _r(Decimal(w)), (i, name)
