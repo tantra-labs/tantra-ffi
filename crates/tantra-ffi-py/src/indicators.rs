@@ -961,6 +961,122 @@ impl RustPivotPoints {
     }
 }
 
+#[pyclass(name = "RustTrix", module = "tantra._tantra")]
+pub struct RustTrix(tantra_market_indicators::Trix);
+
+#[pymethods]
+impl RustTrix {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        tantra_market_indicators::Trix::try_new(period)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        use tantra_market_indicators::Indicator;
+        match self.0.update(pydecimal_to_decimal(close)?) {
+            None => Ok(None),
+            Some(v) => Ok(Some(decimal_to_pydecimal(py, v)?)),
+        }
+    }
+}
+
+#[pyclass(name = "RustMassIndex", module = "tantra._tantra")]
+pub struct RustMassIndex(tantra_market_indicators::MassIndex);
+
+#[pymethods]
+impl RustMassIndex {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        tantra_market_indicators::MassIndex::try_new(period)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        match self
+            .0
+            .update_hl(pydecimal_to_decimal(high)?, pydecimal_to_decimal(low)?)
+        {
+            None => Ok(None),
+            Some(v) => Ok(Some(decimal_to_pydecimal(py, v)?)),
+        }
+    }
+}
+
+#[pyclass(name = "RustElderRay", module = "tantra._tantra")]
+pub struct RustElderRay(tantra_market_indicators::ElderRay);
+
+#[pymethods]
+impl RustElderRay {
+    #[new]
+    fn new(period: usize) -> PyResult<Self> {
+        tantra_market_indicators::ElderRay::try_new(period)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Returns `(bull_power, bear_power)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Pair<'py>>> {
+        match self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        ) {
+            None => Ok(None),
+            Some(v) => Ok(Some(dec2(py, v.bull_power, v.bear_power)?)),
+        }
+    }
+}
+
+#[pyclass(name = "RustCpr", module = "tantra._tantra")]
+pub struct RustCpr(tantra_market_indicators::Cpr);
+
+#[pymethods]
+impl RustCpr {
+    #[new]
+    fn new() -> Self {
+        Self(tantra_market_indicators::Cpr::new())
+    }
+
+    /// Returns `(pivot, bc, tc, width)`.
+    fn update<'py>(
+        &mut self,
+        py: Python<'py>,
+        high: &Bound<'py, PyAny>,
+        low: &Bound<'py, PyAny>,
+        close: &Bound<'py, PyAny>,
+    ) -> PyResult<Quad<'py>> {
+        let v = self.0.update_hlc(
+            pydecimal_to_decimal(high)?,
+            pydecimal_to_decimal(low)?,
+            pydecimal_to_decimal(close)?,
+        );
+        Ok((
+            decimal_to_pydecimal(py, v.pivot)?,
+            decimal_to_pydecimal(py, v.bc)?,
+            decimal_to_pydecimal(py, v.tc)?,
+            decimal_to_pydecimal(py, v.width)?,
+        ))
+    }
+}
+
 #[pyclass(name = "RustAdx", module = "tantra._tantra")]
 pub struct RustAdx(Adx);
 
@@ -2115,6 +2231,10 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustKst>()?;
     m.add_class::<RustFisher>()?;
     m.add_class::<RustVwap>()?;
+    m.add_class::<RustTrix>()?;
+    m.add_class::<RustMassIndex>()?;
+    m.add_class::<RustElderRay>()?;
+    m.add_class::<RustCpr>()?;
     m.add_class::<RustIchimoku>()?;
     m.add_class::<RustPivotPoints>()?;
     Ok(())

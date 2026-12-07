@@ -575,3 +575,54 @@ def test_golden_parity_batch7(case: dict) -> None:
             assert pv is not None
             for name, w in want.items():
                 assert _r(getattr(pv, name)) == _r(Decimal(w)), (i, name)
+
+
+_B8_KINDS = ("Trix", "MassIndex", "ElderRay", "Cpr")
+_B8_CASES = [
+    c for c in json.loads(_FIXTURE.read_text())["cases"] if c["indicator"] in _B8_KINDS
+]
+
+
+@pytest.mark.parametrize(
+    "case",
+    _B8_CASES,
+    ids=[
+        f"{c['indicator']}-{c['case']}-{sorted(c['params'].values())}"
+        for c in _B8_CASES
+    ],
+)
+def test_golden_parity_batch8(case: dict) -> None:
+    """Wheel Trix/MassIndex/ElderRay/Cpr (Rust-delegated) replay the golden vectors (root gap 0016)."""
+    from tantra.indicators.momentum.elder_ray import ElderRay
+    from tantra.indicators.momentum.trix import Trix
+    from tantra.indicators.support_resistance.cpr import Cpr
+    from tantra.indicators.volatility.mass_index import MassIndex
+
+    kind = case["indicator"]
+    params = case["params"]
+    tol = Decimal("1e-12")
+    ind = {
+        "Trix": lambda: Trix(params.get("period", 15)),
+        "MassIndex": lambda: MassIndex(params.get("period", 25)),
+        "ElderRay": lambda: ElderRay(params.get("period", 13)),
+        "Cpr": lambda: Cpr(),
+    }[kind]()
+    for i, (close, bar, want) in enumerate(
+        zip(case["closes"], case["bars"], case["values"], strict=True)
+    ):
+        _, h, lo, c = (Decimal(x) for x in bar)
+        if kind == "Trix":
+            got = ind.update(Decimal(close))
+        elif kind == "MassIndex":
+            got = ind.update(h, lo)
+        else:
+            got = ind.update(h, lo, c)
+        if want is None:
+            assert got is None, (kind, i)
+            continue
+        assert got is not None, (kind, i)
+        if isinstance(want, str):
+            assert abs(got - Decimal(want)) <= tol, (kind, i, got, want)
+        else:
+            for name, w in want.items():
+                assert abs(getattr(got, name) - Decimal(w)) <= tol, (kind, i, name)

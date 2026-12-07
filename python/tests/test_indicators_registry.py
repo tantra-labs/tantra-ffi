@@ -710,15 +710,15 @@ def test_list_indicators_final_three_families() -> None:
 
 
 def test_registry_total_matches_kernel() -> None:
-    """The wheel registry IS the kernel: 74 canonical kinds, all 8 families, no orphans.
+    """The wheel registry IS the kernel: 78 canonical kinds, all 8 families, no orphans.
 
     The examples ``_kernel/indicators`` float mirror was promoted into this wheel
     (ex 0006) and deleted; the wheel registry is now the single source of truth, so
     the cross-check is an internal self-consistency gate instead of a mirror compare.
     """
     kinds = list_indicators()
-    assert len(kinds) == 76
-    assert len(set(kinds)) == 76  # every kind registered exactly once
+    assert len(kinds) == 80
+    assert len(set(kinds)) == 80  # every kind registered exactly once
     assert set(FAMILIES) == _ALL_FAMILIES
 
     by_family = {family: [] for family in FAMILIES}
@@ -731,10 +731,10 @@ def test_registry_total_matches_kernel() -> None:
     assert {family: len(kinds) for family, kinds in by_family.items()} == {
         "moving_average": 12,
         "trend": 9,
-        "momentum": 17,
-        "volatility": 14,
+        "momentum": 19,
+        "volatility": 15,
         "volume": 11,
-        "support_resistance": 3,
+        "support_resistance": 4,
         "breadth": 5,
         "statistical": 5,
     }

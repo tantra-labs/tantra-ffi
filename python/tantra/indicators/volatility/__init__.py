@@ -19,6 +19,7 @@ from tantra.indicators.volatility.donchian import Donchian, DonchianValue
 from tantra.indicators.volatility.envelope import Envelope, EnvelopeValue
 from tantra.indicators.volatility.historical_volatility import HistoricalVolatility
 from tantra.indicators.volatility.keltner import Keltner, KeltnerValue
+from tantra.indicators.volatility.mass_index import MassIndex
 from tantra.indicators.volatility.standard_deviation import StandardDeviation
 from tantra.indicators.volatility.volatility_stop import (
     VolatilityStop,
@@ -43,6 +44,7 @@ __all__ = [
     "HistoricalVolatility",
     "Keltner",
     "KeltnerValue",
+    "MassIndex",
     "StandardDeviation",
     "VolatilityStop",
     "VolatilityStopValue",

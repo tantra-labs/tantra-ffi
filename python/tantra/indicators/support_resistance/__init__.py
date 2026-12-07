@@ -4,6 +4,7 @@
 """Support/resistance indicators: pivot points, Fibonacci retracement, Williams fractals."""
 # mirror: kernel-verbatim port (gap 0006)
 
+from tantra.indicators.support_resistance.cpr import Cpr, CprValue
 from tantra.indicators.support_resistance.fibonacci_retracement import (
     FibonacciRetracement,
     FibonacciRetracementValue,
@@ -18,6 +19,8 @@ from tantra.indicators.support_resistance.williams_fractals import (
 )
 
 __all__ = [
+    "Cpr",
+    "CprValue",
     "FibonacciRetracement",
     "FibonacciRetracementValue",
     "PivotPoints",
