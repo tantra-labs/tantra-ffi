@@ -59,7 +59,7 @@ class ChandelierExit(Indicator):
         self._l: deque[Decimal] = deque(maxlen=period)
         self.value: ChandelierExitValue | None = None
 
-    def update(  # type: ignore[override]
+    def update(
         self, high: Decimal, low: Decimal, close: Decimal
     ) -> ChandelierExitValue | None:
         high, low, close = to_decimal(high), to_decimal(low), to_decimal(close)
