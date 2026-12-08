@@ -19,6 +19,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0011](0011-decimal-extraction-strictness.md) | Decimal extraction duck-types and accepts floats | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0015](0015-paper-session-negative-zero-position.md) | `PaperSession.positions()` returns `Decimal('-0')` after a flat round trip | low design-flaw | open |
+| [0016](0016-decimal-wire-parity-and-cashflow-optimize-binding.md) | No Python parity vector for core `decimal_wire.json`; `multi_period_cashflow_optimize` unbound | low design-flaw | open |
 
 ## Closed Gaps
 
