@@ -434,6 +434,7 @@ impl RustObv {
             close: c,
             volume: crate::types::quantity_from_any(volume)?,
             timestamp: chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+            interval: tantra_core::Timeframe::M1,
         };
         let v = self.0.update(&bar).unwrap_or(Decimal::ZERO);
         decimal_to_pydecimal(py, v)

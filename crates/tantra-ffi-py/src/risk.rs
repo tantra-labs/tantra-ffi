@@ -274,8 +274,10 @@ impl RiskEngine {
         self.inner.record_fill(&fill.borrow().inner);
     }
 
-    fn otr_for_algo(&self, algo_id: &str) -> Option<String> {
-        self.inner.otr_for_algo(algo_id).map(|d| d.to_string())
+    #[pyo3(signature = (algo_id, ts_iso=None))]
+    fn otr_for_algo(&self, algo_id: &str, ts_iso: Option<&str>) -> PyResult<Option<String>> {
+        let now = now_or_utc(ts_iso)?;
+        Ok(self.inner.otr_for_algo(algo_id, now).map(|d| d.to_string()))
     }
 
     fn total_refusals(&self) -> u64 {

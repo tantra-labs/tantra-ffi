@@ -85,7 +85,8 @@ impl Bar {
 #[pymethods]
 impl Bar {
     #[new]
-    #[pyo3(signature = (instrument, open, high, low, close, volume, timestamp))]
+    #[pyo3(signature = (instrument, open, high, low, close, volume, timestamp, interval=None))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         instrument: &Bound<'_, InstrumentId>,
         open: &Bound<'_, PyAny>,
@@ -94,7 +95,15 @@ impl Bar {
         close: &Bound<'_, PyAny>,
         volume: &Bound<'_, PyAny>,
         timestamp: &str,
+        interval: Option<&str>,
     ) -> PyResult<Self> {
+        let interval = match interval {
+            Some(s) => serde_json::from_value::<tantra_core::Timeframe>(serde_json::Value::String(
+                s.to_string(),
+            ))
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
+            None => tantra_core::Timeframe::D1,
+        };
         Ok(Self {
             inner: tantra_core::Bar {
                 instrument: instrument.borrow().inner.clone(),
@@ -104,8 +113,19 @@ impl Bar {
                 close: price_from_any(close)?,
                 volume: quantity_from_any(volume)?,
                 timestamp: parse_utc(timestamp)?,
+                interval,
             },
         })
+    }
+
+    #[getter]
+    fn interval(&self) -> PyResult<String> {
+        match serde_json::to_value(self.inner.interval)
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?
+        {
+            serde_json::Value::String(s) => Ok(s),
+            other => Ok(other.to_string()),
+        }
     }
 
     #[getter]

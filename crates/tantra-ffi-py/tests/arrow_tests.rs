@@ -253,6 +253,7 @@ fn single_bar_batch_schema() {
         timestamp: DateTime::parse_from_rfc3339("2024-01-15T09:30:00+05:30")
             .unwrap()
             .with_timezone(&Utc),
+        interval: tantra_core::Timeframe::D1,
     };
 
     let batch =
