@@ -4277,7 +4277,6 @@ dependencies = [
 name = "tantra-exec-paper"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "chrono",
  "getrandom 0.2.17",
  "getrandom 0.4.3",
@@ -4285,7 +4284,6 @@ dependencies = [
  "rust_decimal_macros",
  "serde",
  "tantra-core",
- "tantra-exec-core",
  "tantra-ledger",
  "tantra-risk",
  "thiserror 1.0.69",
@@ -4317,8 +4315,7 @@ dependencies = [
  "tantra-core",
  "tantra-exec-paper",
  "tantra-ledger",
- "tantra-market-finance",
- "tantra-market-indicators",
+ "tantra-market-compute",
  "tantra-risk",
  "tantra-runtime-api-rest",
  "thiserror 1.0.69",
@@ -4344,6 +4341,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tantra-market-compute"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "csv",
+ "getrandom 0.4.3",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tantra-core",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "tantra-market-core"
 version = "0.1.0"
 dependencies = [
@@ -4365,33 +4377,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tantra-market-finance"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "csv",
- "getrandom 0.4.3",
- "rust_decimal",
- "serde",
- "serde_json",
- "tantra-core",
- "tantra-ledger",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "tantra-market-indicators"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "chrono-tz",
- "rust_decimal",
- "serde",
- "serde_json",
- "tantra-core",
-]
-
-[[package]]
 name = "tantra-market-store"
 version = "0.1.0"
 dependencies = [
@@ -4405,7 +4390,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tantra-agent-analytics",
  "tantra-core",
  "thiserror 1.0.69",
  "tokio",
@@ -4431,14 +4415,12 @@ dependencies = [
 name = "tantra-runtime-api"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "chrono",
  "rust_decimal",
  "schemars 0.8.22",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tantra-agent-chat-tools",
  "tantra-core",
  "tantra-ledger",
  "tantra-risk",
@@ -4479,9 +4461,8 @@ dependencies = [
  "tantra-core",
  "tantra-exec-paper",
  "tantra-ledger",
+ "tantra-market-compute",
  "tantra-market-core",
- "tantra-market-finance",
- "tantra-market-indicators",
  "tantra-market-store",
  "tantra-risk",
  "tantra-runtime-api",
@@ -4584,8 +4565,7 @@ dependencies = [
  "tantra-exec-core",
  "tantra-exec-paper",
  "tantra-ledger",
- "tantra-market-finance",
- "tantra-market-indicators",
+ "tantra-market-compute",
  "tantra-risk",
  "thiserror 1.0.69",
  "tokio",

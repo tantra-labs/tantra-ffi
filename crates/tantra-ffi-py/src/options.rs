@@ -1,4 +1,4 @@
-//! Option pricing (Black-Scholes / Black-76) delegated to `tantra_market_finance::pricing`.
+//! Option pricing (Black-Scholes / Black-76) delegated to `tantra_market_compute::finance::pricing`.
 //!
 //! All Decimals cross the boundary as strings. Greeks are returned in Rust
 //! units (theta per year, vega per 1.0 vol, rho per 1.0 rate); the Python
@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 use tantra_core::{OptionType, Price};
-use tantra_market_finance::pricing::{
+use tantra_market_compute::finance::pricing::{
     Black76Model, BlackScholesModel, PriceParams, PricingError, PricingModel,
 };
 

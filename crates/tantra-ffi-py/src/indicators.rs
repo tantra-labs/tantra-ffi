@@ -1,12 +1,12 @@
 //! Streaming indicators (`Sma`, `Ema`, `Macd`, `Rsi`, `BollingerBands`, `Atr`, `Supertrend`, `WilliamsR`, `Aroon`, `Vortex`, `Donchian`, `AdrPct`, `Obv`, `Cci`, `ChaikinMoneyFlow`, `Cmo`) delegated to
-//! `tantra_market_indicators`. Decimals cross the boundary as `decimal.Decimal`
+//! `tantra_market_compute::indicators`. Decimals cross the boundary as `decimal.Decimal`
 //! objects converted through the helpers in `decimal.rs` (never floats).
 
 use crate::decimal::{decimal_to_pydecimal, pydecimal_to_decimal};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rust_decimal::Decimal;
-use tantra_market_indicators::{
+use tantra_market_compute::indicators::{
     AccumulationDistribution, AdrPct, AdvanceDeclineLine, Adx, Alma, Aroon, Atr, AwesomeOscillator,
     Beta, BollingerBands, BollingerBandwidth, BollingerPercentB, Cci, ChaikinMoneyFlow,
     ChaikinOscillator, ChaikinVolatility, ChandeKrollStop, ChandelierExit, ChoppinessIndex, Cmo,
@@ -779,13 +779,13 @@ impl RustMfi {
 }
 
 #[pyclass(name = "RustKst", module = "tantra._tantra")]
-pub struct RustKst(tantra_market_indicators::Kst);
+pub struct RustKst(tantra_market_compute::indicators::Kst);
 
 #[pymethods]
 impl RustKst {
     #[new]
     fn new(roc: [usize; 4], sma: [usize; 4], signal: usize) -> PyResult<Self> {
-        tantra_market_indicators::Kst::with_periods(roc, sma, signal)
+        tantra_market_compute::indicators::Kst::with_periods(roc, sma, signal)
             .map(Self)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
@@ -804,13 +804,13 @@ impl RustKst {
 }
 
 #[pyclass(name = "RustFisher", module = "tantra._tantra")]
-pub struct RustFisher(tantra_market_indicators::FisherTransform);
+pub struct RustFisher(tantra_market_compute::indicators::FisherTransform);
 
 #[pymethods]
 impl RustFisher {
     #[new]
     fn new(length: usize) -> PyResult<Self> {
-        tantra_market_indicators::FisherTransform::try_new(length)
+        tantra_market_compute::indicators::FisherTransform::try_new(length)
             .map(Self)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
@@ -833,13 +833,13 @@ impl RustFisher {
 }
 
 #[pyclass(name = "RustVwap", module = "tantra._tantra")]
-pub struct RustVwap(tantra_market_indicators::Vwap);
+pub struct RustVwap(tantra_market_compute::indicators::Vwap);
 
 #[pymethods]
 impl RustVwap {
     #[new]
     fn new(band_mult: &Bound<'_, PyAny>) -> PyResult<Self> {
-        tantra_market_indicators::Vwap::with_band_mult(pydecimal_to_decimal(band_mult)?)
+        tantra_market_compute::indicators::Vwap::with_band_mult(pydecimal_to_decimal(band_mult)?)
             .map(Self)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
@@ -870,15 +870,20 @@ impl RustVwap {
 }
 
 #[pyclass(name = "RustIchimoku", module = "tantra._tantra")]
-pub struct RustIchimoku(tantra_market_indicators::Ichimoku);
+pub struct RustIchimoku(tantra_market_compute::indicators::Ichimoku);
 
 #[pymethods]
 impl RustIchimoku {
     #[new]
     fn new(tenkan: usize, kijun: usize, senkou_b: usize, displacement: usize) -> PyResult<Self> {
-        tantra_market_indicators::Ichimoku::with_displacement(tenkan, kijun, senkou_b, displacement)
-            .map(Self)
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+        tantra_market_compute::indicators::Ichimoku::with_displacement(
+            tenkan,
+            kijun,
+            senkou_b,
+            displacement,
+        )
+        .map(Self)
+        .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     /// Returns `(span_a, span_b)` once warm.
@@ -909,13 +914,13 @@ type Septet<'py> = (
 );
 
 #[pyclass(name = "RustPivotPoints", module = "tantra._tantra")]
-pub struct RustPivotPoints(tantra_market_indicators::PivotPoints);
+pub struct RustPivotPoints(tantra_market_compute::indicators::PivotPoints);
 
 #[pymethods]
 impl RustPivotPoints {
     #[new]
     fn new(mode: &str) -> PyResult<Self> {
-        use tantra_market_indicators::PivotStyle;
+        use tantra_market_compute::indicators::PivotStyle;
         let style = match mode {
             "standard" => PivotStyle::Classic,
             "fibonacci" => PivotStyle::Fibonacci,
@@ -927,7 +932,9 @@ impl RustPivotPoints {
                 )));
             }
         };
-        Ok(Self(tantra_market_indicators::PivotPoints::new(style)))
+        Ok(Self(tantra_market_compute::indicators::PivotPoints::new(
+            style,
+        )))
     }
 
     /// Returns `(pp, r1, r2, r3, s1, s2, s3)` once the first session has closed.
@@ -963,13 +970,13 @@ impl RustPivotPoints {
 }
 
 #[pyclass(name = "RustTrix", module = "tantra._tantra")]
-pub struct RustTrix(tantra_market_indicators::Trix);
+pub struct RustTrix(tantra_market_compute::indicators::Trix);
 
 #[pymethods]
 impl RustTrix {
     #[new]
     fn new(period: usize) -> PyResult<Self> {
-        tantra_market_indicators::Trix::try_new(period)
+        tantra_market_compute::indicators::Trix::try_new(period)
             .map(Self)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
@@ -979,7 +986,7 @@ impl RustTrix {
         py: Python<'py>,
         close: &Bound<'py, PyAny>,
     ) -> PyResult<Option<Bound<'py, PyAny>>> {
-        use tantra_market_indicators::Indicator;
+        use tantra_market_compute::indicators::Indicator;
         match self.0.update(pydecimal_to_decimal(close)?) {
             None => Ok(None),
             Some(v) => Ok(Some(decimal_to_pydecimal(py, v)?)),
@@ -988,13 +995,13 @@ impl RustTrix {
 }
 
 #[pyclass(name = "RustMassIndex", module = "tantra._tantra")]
-pub struct RustMassIndex(tantra_market_indicators::MassIndex);
+pub struct RustMassIndex(tantra_market_compute::indicators::MassIndex);
 
 #[pymethods]
 impl RustMassIndex {
     #[new]
     fn new(period: usize) -> PyResult<Self> {
-        tantra_market_indicators::MassIndex::try_new(period)
+        tantra_market_compute::indicators::MassIndex::try_new(period)
             .map(Self)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
@@ -1016,13 +1023,13 @@ impl RustMassIndex {
 }
 
 #[pyclass(name = "RustElderRay", module = "tantra._tantra")]
-pub struct RustElderRay(tantra_market_indicators::ElderRay);
+pub struct RustElderRay(tantra_market_compute::indicators::ElderRay);
 
 #[pymethods]
 impl RustElderRay {
     #[new]
     fn new(period: usize) -> PyResult<Self> {
-        tantra_market_indicators::ElderRay::try_new(period)
+        tantra_market_compute::indicators::ElderRay::try_new(period)
             .map(Self)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
@@ -1047,13 +1054,13 @@ impl RustElderRay {
 }
 
 #[pyclass(name = "RustCpr", module = "tantra._tantra")]
-pub struct RustCpr(tantra_market_indicators::Cpr);
+pub struct RustCpr(tantra_market_compute::indicators::Cpr);
 
 #[pymethods]
 impl RustCpr {
     #[new]
     fn new() -> Self {
-        Self(tantra_market_indicators::Cpr::new())
+        Self(tantra_market_compute::indicators::Cpr::new())
     }
 
     /// Returns `(pivot, bc, tc, width)`.

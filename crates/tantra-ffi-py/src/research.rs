@@ -16,7 +16,7 @@ use tantra_core::{
     CashFlowSchedule, Currency, FeeEstimateRequest, FeeSchedulePort, Money, PositionSizingRequest,
     Price, ResearchDossier,
 };
-use tantra_market_finance::india::costs::IndiaFeeSchedule;
+use tantra_market_compute::finance::india::costs::IndiaFeeSchedule;
 
 use crate::decimal::{decimal_to_pydecimal, pydecimal_to_decimal};
 use crate::error::{conversion_err, risk_refused};
