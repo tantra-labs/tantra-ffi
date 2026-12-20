@@ -222,7 +222,7 @@ def test_models_check_is_current() -> None:
     script = Path(__file__).resolve().parents[2] / "scripts" / "gen_client_models.py"
     schema = (
         script.parents[2]
-        / "tantra-runtime/crates/tantra-runtime-api-rest/schema/openapi.v2.json"
+        / "tantra-runtime/crates/tantra-runtime-server/schema/openapi.v2.json"
     )
     if not schema.is_file():
         pytest.skip("openapi.v2.json artifact absent")

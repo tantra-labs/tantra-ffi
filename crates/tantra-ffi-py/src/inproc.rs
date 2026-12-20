@@ -12,7 +12,7 @@ use axum::body::Body;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
-use tantra_runtime_api_rest::{AppState, ServeConfig, prepare_server};
+use tantra_runtime_server::{AppState, ServeConfig, prepare_server};
 use tower::util::ServiceExt;
 
 /// Upper bound on a buffered response body.

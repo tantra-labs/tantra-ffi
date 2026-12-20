@@ -21,7 +21,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = (
-    ROOT.parent / "tantra-runtime/crates/tantra-runtime-api-rest/schema/openapi.v2.json"
+    ROOT.parent / "tantra-runtime/crates/tantra-runtime-server/schema/openapi.v2.json"
 )
 OUT = ROOT / "python/tantra/client/_models.py"
 

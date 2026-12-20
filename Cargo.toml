@@ -21,7 +21,7 @@ tantra-exec-paper = { path = "../tantra-exec/crates/tantra-exec-paper" }
 tantra-ledger = { path = "../tantra-ledger/crates/tantra-ledger" }
 tantra-market-compute = { path = "../tantra-market/crates/tantra-market-compute" }
 # In-process runtime (Client.inproc, root design 0006 6.8).
-tantra-runtime-api-rest = { path = "../tantra-runtime/crates/tantra-runtime-api-rest" }
+tantra-runtime-server = { path = "../tantra-runtime/crates/tantra-runtime-server" }
 tokio = { version = "1", features = ["rt-multi-thread"] }
 axum = "0.7"
 tower = { version = "0.4", features = ["util"] }

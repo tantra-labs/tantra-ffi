@@ -16,7 +16,7 @@ tantra-risk = { workspace = true }
 tantra-ledger = { workspace = true }
 tantra-market-compute = { workspace = true }
 tantra-exec-paper = { workspace = true }
-tantra-runtime-api-rest = { workspace = true }
+tantra-runtime-server = { workspace = true }
 tokio = { workspace = true }
 axum = { workspace = true }
 tower = { workspace = true }
