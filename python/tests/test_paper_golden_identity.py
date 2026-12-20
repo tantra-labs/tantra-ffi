@@ -3,7 +3,7 @@
 The canonical paper-exchange golden tape lives in this repo at
 ``python/tests/golden/paper_golden.json`` (the Python wheel embedding). The
 same JSON file must be byte-identical in the other two embeddings that replay
-it: ``tantra-ui-api-wasm`` (WASM) and ``tantra-exec-paper`` (the paper engine,
+it: ``tantra-ui-wasm`` (WASM) and ``tantra-exec-paper`` (the paper engine,
 which also owns ``tests/golden_parity_tests.rs``). One vector, four
 embeddings (backtest E9 / paper / Python wheel / WASM).
 """
@@ -19,7 +19,7 @@ GOLDEN = TESTS / "golden" / "paper_golden.json"
 # contract; workspace root is three levels above `python/tests/`).
 _SIBLING_COPIES = {
     "wasm": TESTS
-    / "../../../tantra-ui/crates/tantra-ui-api-wasm/tests/golden/paper_golden.json",
+    / "../../../tantra-ui/crates/tantra-ui-wasm/tests/golden/paper_golden.json",
     "exec": TESTS
     / "../../../tantra-exec/crates/tantra-exec-paper/tests/golden/paper_golden.json",
 }
