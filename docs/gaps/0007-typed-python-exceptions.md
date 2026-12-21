@@ -3,6 +3,7 @@
 **Status**: open
 **Filed**: 2026-11-23 — workspace design review (root plan 0021) · **Kind**: design-flaw · **Severity**: medium
 **Plan**: [0005](../plans/0005-design-review-2026-11.md)
+**Checked against the code 2026-12-21**: `RiskRefused` now carries `.rule`. Left: a common base class, conversion errors as `ValueError`, and the exception names.
 
 ## What's stubbed or hardcoded
 

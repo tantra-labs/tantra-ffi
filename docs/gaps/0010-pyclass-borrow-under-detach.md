@@ -3,6 +3,7 @@
 **Status**: open
 **Filed**: 2026-11-23 — workspace design review (root plan 0021) · **Kind**: design-flaw · **Severity**: medium
 **Plan**: [0005](../plans/0005-design-review-2026-11.md)
+**Checked against the code 2026-12-21**: `RiskEngine` and the runner are frozen classes with their own lock. Left: `paper.rs` and the indicator classes.
 
 ## What's stubbed or hardcoded
 

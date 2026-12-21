@@ -1,7 +1,7 @@
 # 0005 — tantra-ffi design review (2026-11): native-first bindings, parity vectors, typed errors & wheel release matrix
 
 **Status**: Proposed (2026-11-23)
-**Scope**: `tantra-ffi` · **Umbrella**: root `docs/plans/0021-workspace-design-review-2026-11.md`
+**Scope**: `tantra-ffi` · **Umbrella**: root plan 0027 (which replaced 0021)
 
 ## 0. Executive Summary & Objective
 
