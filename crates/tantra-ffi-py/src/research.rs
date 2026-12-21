@@ -1,10 +1,8 @@
 //! Research math bound into the `tantra` wheel (plan 0006 / gap 0012).
 //!
 //! Structured inputs and outputs cross the boundary as canonical JSON strings
-//! (serde of the `tantra-core` / `tantra-risk` types), so money stays an exact
-//! decimal string. `multi_period_cashflow_optimize` is not bound yet: its
-//! inputs (`HeldBook`, `CashFlowMpoStep`, `CashFlowMpoConfig`) are not serde
-//! (tantra-ledger/docs/gaps/0026-cashflow-mpo-serde-contract.md).
+//! (serde of the `tantra-core` / `tantra-research` / `tantra-risk` /
+//! `tantra-ledger` types), so money stays an exact decimal string.
 
 use chrono::NaiveDate;
 use pyo3::exceptions::PyValueError;
@@ -14,14 +12,29 @@ use rust_decimal::Decimal;
 use serde::de::DeserializeOwned;
 use tantra_core::{
     CashFlowSchedule, Currency, FeeEstimateRequest, FeeSchedulePort, Money, PositionSizingRequest,
-    Price, ResearchDossier,
+    Price,
+};
+use tantra_ledger::allocation::{
+    CalendarSpec, CashFlowMpoConfig, CashFlowMpoStep, HeldBook,
+    multi_period_cashflow_optimize_spec, validate_covariance,
 };
 use tantra_market_compute::finance::india::costs::IndiaFeeSchedule;
+use tantra_research::ResearchDossier;
 
 use crate::decimal::{decimal_to_pydecimal, pydecimal_to_decimal};
 use crate::error::{conversion_err, risk_refused};
 
 const DEFAULT_SCHEDULE: &str = "india-discount-2026-04";
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CashFlowMpoRequest {
+    schedule: CashFlowSchedule,
+    calendar: CalendarSpec,
+    initial: HeldBook,
+    steps: Vec<CashFlowMpoStep>,
+    config: CashFlowMpoConfig,
+}
 
 fn parse_json<T: DeserializeOwned>(json: &str, what: &str) -> PyResult<T> {
     serde_json::from_str::<T>(json).map_err(|e| conversion_err(format!("invalid {what} JSON: {e}")))
@@ -163,6 +176,34 @@ fn cashflow_total_contributed<'py>(
     decimal_to_pydecimal(py, total)
 }
 
+#[pyfunction]
+#[pyo3(signature = (request_json, schedule = DEFAULT_SCHEDULE))]
+fn multi_period_cashflow_optimize(
+    py: Python<'_>,
+    request_json: &str,
+    schedule: &str,
+) -> PyResult<String> {
+    let sched = schedule_for(schedule)?;
+    let req: CashFlowMpoRequest = parse_json(request_json, "CashFlowMpoRequest")?;
+    for (idx, step) in req.steps.iter().enumerate() {
+        validate_covariance(&step.covariance, &req.config.universe)
+            .map_err(|e| PyValueError::new_err(format!("step {idx}: {e}")))?;
+    }
+    let plan = py
+        .detach(move || {
+            multi_period_cashflow_optimize_spec(
+                &req.schedule,
+                &req.calendar,
+                &req.initial,
+                &req.steps,
+                &sched,
+                &req.config,
+            )
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    to_json(&plan)
+}
+
 pub(crate) fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add(
         "FEE_SCHEDULE_ID",
@@ -177,5 +218,6 @@ pub(crate) fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate_research_dossier, m)?)?;
     m.add_function(wrap_pyfunction!(cashflow_schedule_dates, m)?)?;
     m.add_function(wrap_pyfunction!(cashflow_total_contributed, m)?)?;
+    m.add_function(wrap_pyfunction!(multi_period_cashflow_optimize, m)?)?;
     Ok(())
 }

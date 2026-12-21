@@ -298,7 +298,7 @@ class Client:
         return self._t.request("GET", f"/research/dossiers/{_seg(dossier_id)}")
 
     def publish_research_dossier(self, dossier: Mapping[str, Any]) -> Any:
-        """Publish a ``tantra_core::ResearchDossier``; the runtime pushes it to the live
+        """Publish a ``tantra_research::ResearchDossier``; the runtime pushes it to the live
         Research tab over ``/api/v2/stream`` (``research`` channel).
 
         Validate locally first with ``tantra.research.validate_research_dossier``.

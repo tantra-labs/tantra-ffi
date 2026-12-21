@@ -2019,6 +2019,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d26c52dbd32dccf2d10cac7725f8eae5296885fb5703b261f7d0a0739ec807ab"
 
 [[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2674,7 +2680,7 @@ dependencies = [
  "hex",
  "lazy_static",
  "procfs-core",
- "rustix",
+ "rustix 0.38.44",
 ]
 
 [[package]]
@@ -3186,8 +3192,21 @@ dependencies = [
  "bitflags 2.13.2",
  "errno",
  "libc",
- "linux-raw-sys",
+ "linux-raw-sys 0.4.15",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags 2.13.2",
+ "errno",
+ "libc",
+ "linux-raw-sys 0.12.1",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4125,6 +4144,7 @@ dependencies = [
  "tantra-agent-tools",
  "tantra-core",
  "tantra-ledger",
+ "tantra-research",
  "thiserror 1.0.69",
  "tokio",
  "tracing",
@@ -4144,6 +4164,7 @@ dependencies = [
  "serde_json_path",
  "sha2 0.10.9",
  "tantra-core",
+ "tantra-research",
  "tantra-risk",
  "thiserror 1.0.69",
  "tracing",
@@ -4196,6 +4217,7 @@ dependencies = [
  "tantra-agent-llm",
  "tantra-agent-replay",
  "tantra-core",
+ "tantra-research",
  "tantra-risk",
  "thiserror 1.0.69",
  "tokio",
@@ -4265,6 +4287,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tantra-core",
+ "tantra-research",
  "tantra-risk",
  "thiserror 1.0.69",
  "tokio",
@@ -4283,6 +4306,7 @@ dependencies = [
  "rust_decimal",
  "rust_decimal_macros",
  "serde",
+ "serde_json",
  "tantra-core",
  "tantra-ledger",
  "tantra-risk",
@@ -4298,6 +4322,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tantra-core",
+ "tantra-research",
 ]
 
 [[package]]
@@ -4316,8 +4341,9 @@ dependencies = [
  "tantra-exec-paper",
  "tantra-ledger",
  "tantra-market-compute",
+ "tantra-research",
  "tantra-risk",
- "tantra-runtime-api-rest",
+ "tantra-runtime-server",
  "thiserror 1.0.69",
  "tokio",
  "tower 0.4.13",
@@ -4336,6 +4362,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tantra-core",
+ "tantra-research",
  "thiserror 1.0.69",
  "uuid",
 ]
@@ -4352,6 +4379,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tantra-core",
+ "tantra-research",
  "thiserror 1.0.69",
 ]
 
@@ -4368,6 +4396,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tantra-core",
+ "tantra-market-compute",
  "thiserror 1.0.69",
  "tokio",
  "tokio-stream",
@@ -4382,6 +4411,7 @@ version = "0.1.0"
 dependencies = [
  "arrow",
  "async-trait",
+ "bytes",
  "chrono",
  "csv",
  "hex",
@@ -4397,6 +4427,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tantra-research"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rust_decimal",
+ "schemars 0.8.22",
+ "serde",
+ "serde_json",
+ "tantra-core",
+ "thiserror 1.0.69",
+ "uuid",
+]
+
+[[package]]
 name = "tantra-risk"
 version = "0.1.0"
 dependencies = [
@@ -4407,6 +4451,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tantra-core",
+ "tantra-research",
  "thiserror 1.0.69",
  "tracing",
 ]
@@ -4423,12 +4468,85 @@ dependencies = [
  "sha2 0.10.9",
  "tantra-core",
  "tantra-ledger",
+ "tantra-research",
  "tantra-risk",
  "thiserror 1.0.69",
 ]
 
 [[package]]
-name = "tantra-runtime-api-rest"
+name = "tantra-runtime-engine"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "arrow",
+ "async-trait",
+ "chrono",
+ "chrono-tz",
+ "cron",
+ "futures",
+ "getrandom 0.3.4",
+ "num_cpus",
+ "parquet",
+ "prometheus",
+ "rand 0.8.8",
+ "rand_distr",
+ "rayon",
+ "rust_decimal",
+ "rust_decimal_macros",
+ "schemars 0.8.22",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "statrs",
+ "tantra-agent-analytics",
+ "tantra-agent-chat-tools",
+ "tantra-agent-core",
+ "tantra-core",
+ "tantra-exec-core",
+ "tantra-exec-paper",
+ "tantra-ledger",
+ "tantra-market-compute",
+ "tantra-market-core",
+ "tantra-market-store",
+ "tantra-research",
+ "tantra-risk",
+ "tantra-runtime-api",
+ "tantra-runtime-persistence",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "tantra-runtime-persistence"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tantra-agent-core",
+ "tantra-core",
+ "tantra-exec-core",
+ "tantra-ledger",
+ "tantra-research",
+ "tantra-risk",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "tantra-runtime-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -4464,12 +4582,11 @@ dependencies = [
  "tantra-market-compute",
  "tantra-market-core",
  "tantra-market-store",
+ "tantra-research",
  "tantra-risk",
  "tantra-runtime-api",
- "tantra-runtime-backtest",
- "tantra-runtime-jobs",
+ "tantra-runtime-engine",
  "tantra-runtime-persistence",
- "tantra-runtime-strategy",
  "thiserror 1.0.69",
  "tokio",
  "tokio-stream",
@@ -4481,102 +4598,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "tantra-runtime-backtest"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "arrow",
- "async-trait",
- "chrono",
- "parquet",
- "rand 0.8.8",
- "rand_distr",
- "rayon",
- "rust_decimal",
- "rust_decimal_macros",
- "serde",
- "serde_json",
- "statrs",
- "tantra-core",
- "tantra-exec-paper",
- "tantra-ledger",
- "tantra-market-store",
- "tantra-risk",
- "tantra-runtime-strategy",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "tantra-runtime-jobs"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "cron",
- "num_cpus",
- "rayon",
- "rust_decimal",
- "serde",
- "serde_json",
- "sqlx",
- "tantra-core",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "tantra-runtime-persistence"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "rust_decimal",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sqlx",
- "tantra-agent-core",
- "tantra-core",
- "tantra-exec-core",
- "tantra-ledger",
- "tantra-risk",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "tantra-runtime-strategy"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "rust_decimal",
- "schemars 0.8.22",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tantra-core",
- "tantra-exec-core",
- "tantra-exec-paper",
- "tantra-ledger",
- "tantra-market-compute",
- "tantra-risk",
- "thiserror 1.0.69",
- "tokio",
- "toml",
-]
-
-[[package]]
 name = "target-lexicon"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
+
+[[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom 0.4.3",
+ "once_cell",
+ "rustix 1.1.6",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "thiserror"

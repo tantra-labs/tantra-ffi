@@ -75,10 +75,37 @@ def test_bar_construction():
         "2452.00",
         "1000",
         "2026-11-05T09:30:00+05:30",
+        "5m",
     )
     assert bar.instrument.to_str() == "NSE:RELIANCE"
     assert bar.close == Decimal("2452.00")
     assert bar.volume == Decimal(1000)
+    assert bar.interval == "m5"
+
+
+def test_bar_rejects_invalid_ohlc_and_interval():
+    iid = _tantra.InstrumentId("NSE", "RELIANCE")
+    with pytest.raises(_tantra.ConversionError):
+        _tantra.Bar(
+            iid,
+            "2450.75",
+            "2445.00",
+            "2448.00",
+            "2452.00",
+            "1000",
+            "2026-11-05T09:30:00+05:30",
+        )
+    with pytest.raises(ValueError):
+        _tantra.Bar(
+            iid,
+            "2450.75",
+            "2455.00",
+            "2448.00",
+            "2452.00",
+            "1000",
+            "2026-11-05T09:30:00+05:30",
+            "7m",
+        )
 
 
 def test_decision_from_json():

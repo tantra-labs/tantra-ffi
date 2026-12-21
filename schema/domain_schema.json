@@ -79,9 +79,84 @@
             "symbol"
           ],
           "type": "object"
+        },
+        "Timeframe": {
+          "description": "Standard bar/candle interval shared across signals, bars, and screener predicates.",
+          "oneOf": [
+            {
+              "description": "1 minute.",
+              "enum": [
+                "m1"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "5 minutes.",
+              "enum": [
+                "m5"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "15 minutes.",
+              "enum": [
+                "m15"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "30 minutes.",
+              "enum": [
+                "m30"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "1 hour.",
+              "enum": [
+                "h1"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "2 hours.",
+              "enum": [
+                "h2"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "4 hours.",
+              "enum": [
+                "h4"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "1 day.",
+              "enum": [
+                "d1"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "1 week.",
+              "enum": [
+                "w1"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "1 calendar month.",
+              "enum": [
+                "month1"
+              ],
+              "type": "string"
+            }
+          ]
         }
       },
-      "description": "Standard OHLCV bar / candle.",
+      "description": "Standard OHLCV bar / candle.\n\nInvariants (enforced by [`Bar::try_new`] and on deserialization): `high >= max(open, close)`, `low <= min(open, close)`, `high >= low`; `volume` is non-negative by construction of [`Quantity`].",
       "properties": {
         "close": {
           "description": "Bar closing price",
@@ -101,6 +176,14 @@
           ],
           "description": "Canonical instrument ID"
         },
+        "interval": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Timeframe"
+            }
+          ],
+          "description": "Bar interval (width of the half-open window starting at `timestamp`)"
+        },
         "low": {
           "description": "Bar low price",
           "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
@@ -112,7 +195,7 @@
           "type": "string"
         },
         "timestamp": {
-          "description": "Bar start or end timestamp (UTC)",
+          "description": "Bar OPEN time, UTC; the bar covers the half-open interval `[timestamp, timestamp + interval)`.",
           "format": "date-time",
           "type": "string"
         },
@@ -126,6 +209,7 @@
         "close",
         "high",
         "instrument",
+        "interval",
         "low",
         "open",
         "timestamp",
@@ -319,6 +403,39 @@
             }
           ]
         },
+        "CostStressResult": {
+          "description": "Result of cost-stress testing.",
+          "properties": {
+            "baseline_sharpe": {
+              "description": "Baseline (1× cost) annualized Sharpe ratio.",
+              "type": "string"
+            },
+            "passed": {
+              "description": "Whether alpha stays positive under 2× cost stress.",
+              "type": "boolean"
+            },
+            "retention_2x": {
+              "description": "Retention `Sharpe_2x / Sharpe_1x` (0 when the baseline is not positive).",
+              "type": "string"
+            },
+            "stress_2x_sharpe": {
+              "description": "Stressed (2× cost) annualized Sharpe ratio.",
+              "type": "string"
+            },
+            "stress_3x_sharpe": {
+              "description": "Severe-stress (3× cost) annualized Sharpe ratio.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "baseline_sharpe",
+            "passed",
+            "retention_2x",
+            "stress_2x_sharpe",
+            "stress_3x_sharpe"
+          ],
+          "type": "object"
+        },
         "Currency": {
           "description": "Currency enum.\n\nThe minor-unit table lives here, in the kernel, so every consumer (Rust crates, the Python SDK through `tantra._tantra.currency_minor_units`) reads one table instead of keeping its own copy.",
           "oneOf": [
@@ -351,6 +468,44 @@
               "type": "string"
             }
           ]
+        },
+        "DsrResult": {
+          "description": "Result of Deflated Sharpe Ratio validation.",
+          "properties": {
+            "dsr": {
+              "description": "Deflated Sharpe Ratio confidence `Φ(z) ∈ [0, 1]`.",
+              "type": "string"
+            },
+            "expected_max_sharpe": {
+              "description": "Expected maximum Sharpe under the null hypothesis (`SR₀`).",
+              "type": "string"
+            },
+            "observed_sharpe": {
+              "description": "The unadjusted observed Sharpe ratio.",
+              "type": "string"
+            },
+            "passed": {
+              "description": "Whether the confidence reached the configured threshold.",
+              "type": "boolean"
+            },
+            "standard_error": {
+              "description": "Standard error of the observed Sharpe (skew/kurtosis adjusted).",
+              "type": "string"
+            },
+            "z_stat": {
+              "description": "Test statistic `z = (ŜR - SR₀) / SE`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "dsr",
+            "expected_max_sharpe",
+            "observed_sharpe",
+            "passed",
+            "standard_error",
+            "z_stat"
+          ],
+          "type": "object"
         },
         "Exchange": {
           "description": "Supported exchanges in the Indian market.\n\nThis is the canonical [`Exchange`] vocabulary: downstream bounded contexts (`tantra-ledger`, `tantra-market`, `tantra-exec`) must never redefine their own exchange enums, only re-use this one.",
@@ -393,7 +548,7 @@
           ]
         },
         "FeeBreakdown": {
-          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
+          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
           "properties": {
             "brokerage": {
               "allOf": [
@@ -451,6 +606,34 @@
             "sebi_charges",
             "stamp_duty",
             "stt"
+          ],
+          "type": "object"
+        },
+        "HoldoutResult": {
+          "description": "Result of one-shot holdout validation.",
+          "properties": {
+            "holdout_sharpe": {
+              "description": "Out-of-sample (holdout) Sharpe ratio.",
+              "type": "string"
+            },
+            "passed": {
+              "description": "Whether the watch passed the retention gate.",
+              "type": "boolean"
+            },
+            "retention_ratio": {
+              "description": "Retention ratio `Sharpe_holdout / Sharpe_train`.",
+              "type": "string"
+            },
+            "train_sharpe": {
+              "description": "In-sample (training) Sharpe ratio.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "holdout_sharpe",
+            "passed",
+            "retention_ratio",
+            "train_sharpe"
           ],
           "type": "object"
         },
@@ -514,7 +697,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -529,6 +711,58 @@
           "required": [
             "amount",
             "currency"
+          ],
+          "type": "object"
+        },
+        "MonteCarloResult": {
+          "description": "Results from block-bootstrap Monte Carlo analysis.",
+          "properties": {
+            "block_size": {
+              "description": "Block size used for resampling.",
+              "format": "uint",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "drawdown_95": {
+              "description": "95th-percentile worst-case maximum drawdown (drawdown VaR 95%).",
+              "type": "string"
+            },
+            "drawdown_99": {
+              "description": "99th-percentile worst-case maximum drawdown (drawdown VaR 99%).",
+              "type": "string"
+            },
+            "median_max_drawdown": {
+              "description": "Median maximum peak-to-trough drawdown across all simulated paths.",
+              "type": "string"
+            },
+            "passed": {
+              "description": "Whether the strategy passed the tail-risk gate.",
+              "type": "boolean"
+            },
+            "prob_loss": {
+              "description": "Probability of a simulated path ending below its starting equity.",
+              "type": "string"
+            },
+            "prob_ruin": {
+              "description": "Probability of a path hitting or breaching the ruin drawdown threshold.",
+              "type": "string"
+            },
+            "simulations_run": {
+              "description": "Number of simulated paths evaluated.",
+              "format": "uint",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "block_size",
+            "drawdown_95",
+            "drawdown_99",
+            "median_max_drawdown",
+            "passed",
+            "prob_loss",
+            "prob_ruin",
+            "simulations_run"
           ],
           "type": "object"
         },
@@ -619,6 +853,36 @@
           ],
           "type": "object"
         },
+        "PboResult": {
+          "description": "Result of Probability of Backtest Overfitting analysis.",
+          "properties": {
+            "combinations_evaluated": {
+              "description": "Number of symmetric cross-validation combinations evaluated.",
+              "format": "uint",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "median_oos_percentile": {
+              "description": "Median relative rank of the best in-sample model out-of-sample (`1.0` = always best, `0.0` = always worst).",
+              "type": "string"
+            },
+            "passed": {
+              "description": "Whether PBO stayed below the acceptable threshold.",
+              "type": "boolean"
+            },
+            "pbo": {
+              "description": "Probability of backtest overfitting, `PBO ∈ [0, 1]`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "combinations_evaluated",
+            "median_oos_percentile",
+            "passed",
+            "pbo"
+          ],
+          "type": "object"
+        },
         "PlannedTarget": {
           "description": "A single scale-out target in a [`TradePlan`].",
           "properties": {
@@ -655,7 +919,6 @@
             },
             "min_progress_r": {
               "description": "Minimum progress (in R) required before the time stop expires.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "timeframe": {
@@ -781,7 +1044,6 @@
             },
             "reward_risk": {
               "description": "Reward/risk of the first target.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "risk_at_stake": {
@@ -794,7 +1056,6 @@
             },
             "risk_per_unit": {
               "description": "`|entry - initial_stop|`, the per-unit risk.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "side": {
@@ -1016,7 +1277,6 @@
           "properties": {
             "activation_after_r": {
               "description": "Trailing activates once the trade is `activation_after_r` multiples in profit.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "breakeven_after": {
@@ -1055,6 +1315,131 @@
             "rule"
           ],
           "type": "object"
+        },
+        "ValidationBlock": {
+          "description": "Comprehensive statistical validation block for a backtest or parameter sweep: the six-gate audit card.",
+          "properties": {
+            "cost_stress": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/CostStressResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cost-stress friction sensitivity result."
+            },
+            "dsr": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/DsrResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Deflated Sharpe Ratio validation result (selection-bias penalty)."
+            },
+            "holdout": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/HoldoutResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One-shot holdout validation result."
+            },
+            "monte_carlo": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/MonteCarloResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Block-bootstrap Monte Carlo drawdown and ruin result."
+            },
+            "passed": {
+              "description": "Overall verdict: `true` only when every evaluated gate passed.",
+              "type": "boolean"
+            },
+            "pbo": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/PboResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Probability of Backtest Overfitting result (multi-trial sweeps only)."
+            },
+            "walk_forward": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/WalkForwardResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Walk-Forward Efficiency validation result."
+            },
+            "warnings": {
+              "description": "Human-readable warnings and failure reasons (empty ⇒ passed).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "passed",
+            "warnings"
+          ],
+          "type": "object"
+        },
+        "WalkForwardResult": {
+          "description": "Result of walk-forward analysis.",
+          "properties": {
+            "is_annual_return": {
+              "description": "In-sample annualized (geometric) return.",
+              "type": "string"
+            },
+            "is_sharpe": {
+              "description": "In-sample annualized Sharpe ratio.",
+              "type": "string"
+            },
+            "oos_annual_return": {
+              "description": "Out-of-sample annualized (geometric) return.",
+              "type": "string"
+            },
+            "oos_sharpe": {
+              "description": "Out-of-sample annualized Sharpe ratio.",
+              "type": "string"
+            },
+            "passed": {
+              "description": "Whether the strategy passed the stability gate.",
+              "type": "boolean"
+            },
+            "wfe": {
+              "description": "Walk-forward efficiency: `return_OOS / return_IS`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "is_annual_return",
+            "is_sharpe",
+            "oos_annual_return",
+            "oos_sharpe",
+            "passed",
+            "wfe"
+          ],
+          "type": "object"
         }
       },
       "description": "A candidate trade proposed by a dossier.",
@@ -1069,6 +1454,13 @@
             }
           ],
           "description": "Estimated round-trip fees."
+        },
+        "marginal_risk_contribution": {
+          "description": "Marginal (Euler) risk contribution (gap 0013).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "payoff": {
           "anyOf": [
@@ -1095,11 +1487,21 @@
         },
         "target_weight": {
           "description": "Target portfolio weight in `[0, 1]`.",
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": [
             "string",
             "null"
           ]
+        },
+        "validation": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ValidationBlock"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Per-candidate statistical validation (gap 0013)."
         }
       },
       "required": [
@@ -1170,7 +1572,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -1239,6 +1640,13 @@
             "cadence": {
               "$ref": "#/definitions/ContributionCadence"
             },
+            "contribution_end_date": {
+              "format": "date",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "initial_capital": {
               "$ref": "#/definitions/Money"
             },
@@ -1247,8 +1655,29 @@
               "minimum": 0.0,
               "type": "integer"
             },
+            "max_installments": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "periodic_amount": {
               "$ref": "#/definitions/Money"
+            },
+            "rebalance_after_sip": {
+              "type": "boolean"
+            },
+            "sizing": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ContributionSizing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "start_date_ist": {
               "format": "date",
@@ -1259,7 +1688,6 @@
             "cadence",
             "initial_capital",
             "installments",
-            "periodic_amount",
             "start_date_ist"
           ],
           "type": "object"
@@ -1337,6 +1765,135 @@
                 "kind"
               ],
               "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `weeks` weeks from the start date (`weeks >= 1`).",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "every_n_weeks"
+                  ],
+                  "type": "string"
+                },
+                "weeks": {
+                  "description": "Week step, `>= 1`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "weeks"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `months` months on IST day `day` (`months >= 1`, `day` in `1..=28`).",
+              "properties": {
+                "day": {
+                  "description": "Day of month, `1..=28`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "every_n_months"
+                  ],
+                  "type": "string"
+                },
+                "months": {
+                  "description": "Month step, `>= 1`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "day",
+                "kind",
+                "months"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `days` calendar days from the start date (`days >= 1`).",
+              "properties": {
+                "days": {
+                  "description": "Day step, `>= 1`.",
+                  "format": "uint16",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "every_n_days"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "kind"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "ContributionSizing": {
+          "description": "How each periodic installment is sized.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "A fixed monetary amount per installment.",
+              "properties": {
+                "amount": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/Money"
+                    }
+                  ],
+                  "description": "Positive amount per installment."
+                },
+                "kind": {
+                  "enum": [
+                    "fixed_amount"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "`lots * basket_cost` per installment, priced by the caller at each scheduled session. `lots == 0` is a cashless rebalance.",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "basket_lots"
+                  ],
+                  "type": "string"
+                },
+                "lots": {
+                  "description": "Number of whole-basket lots.",
+                  "format": "uint32",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "lots"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -1373,12 +1930,110 @@
             }
           ]
         },
+        "Exchange": {
+          "description": "Supported exchanges in the Indian market.\n\nThis is the canonical [`Exchange`] vocabulary: downstream bounded contexts (`tantra-ledger`, `tantra-market`, `tantra-exec`) must never redefine their own exchange enums, only re-use this one.",
+          "oneOf": [
+            {
+              "description": "National Stock Exchange of India",
+              "enum": [
+                "NSE"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Bombay Stock Exchange",
+              "enum": [
+                "BSE"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "NSE Futures & Options segment (derivatives)",
+              "enum": [
+                "NFO"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Multi Commodity Exchange of India",
+              "enum": [
+                "MCX"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Currency Derivatives Segment",
+              "enum": [
+                "CDS"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "InstrumentId": {
+          "description": "Canonical instrument identifier across all feeds and brokers.\n\nOrdered by `(exchange, symbol, token, isin)` so it can key a `BTreeMap` and sort a dataset deterministically.",
+          "properties": {
+            "exchange": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Exchange"
+                }
+              ],
+              "description": "Exchange venue"
+            },
+            "isin": {
+              "description": "International Securities Identification Number (optional)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "symbol": {
+              "description": "Trading symbol (e.g., \"RELIANCE\", \"TCS\", \"INFY\") — always trimmed ASCII uppercase",
+              "type": "string"
+            },
+            "token": {
+              "description": "Broker-assigned instrument token (optional)",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "exchange",
+            "symbol"
+          ],
+          "type": "object"
+        },
+        "InstrumentWeight": {
+          "additionalProperties": false,
+          "description": "Weight of one instrument in a portfolio (gap 0013).",
+          "properties": {
+            "instrument": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/InstrumentId"
+                }
+              ],
+              "description": "Instrument."
+            },
+            "weight": {
+              "description": "Weight in `[0, 1]`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "instrument",
+            "weight"
+          ],
+          "type": "object"
+        },
         "Money": {
           "description": "Explicit monetary amount with currency.\n\nFields are private so a currency can never be silently swapped; use [`Money::amount`] / [`Money::currency`] to read them.",
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -1395,16 +2050,102 @@
             "currency"
           ],
           "type": "object"
+        },
+        "ProjectionPoint": {
+          "additionalProperties": false,
+          "description": "One period of a projected cash-flow path (gap 0013).",
+          "properties": {
+            "contributed": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                }
+              ],
+              "description": "Cumulative contributed amount at this date."
+            },
+            "date_ist": {
+              "description": "Period date (IST calendar date).",
+              "format": "date",
+              "type": "string"
+            },
+            "residual_cash": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Carry-forward residual cash (unallocated remainder)."
+            },
+            "sleeve_weights": {
+              "description": "Sleeve (instrument) weights at this period.",
+              "items": {
+                "$ref": "#/definitions/InstrumentWeight"
+              },
+              "type": "array"
+            },
+            "value_p10": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bootstrap 10th-percentile portfolio value."
+            },
+            "value_p50": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bootstrap median portfolio value."
+            },
+            "value_p90": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bootstrap 90th-percentile portfolio value."
+            }
+          },
+          "required": [
+            "contributed",
+            "date_ist"
+          ],
+          "type": "object"
         }
       },
       "description": "Summary of a projected recurring-contribution plan.",
       "properties": {
-        "max_drawdown_pct": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "benchmark_xirr": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "max_drawdown_pct": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "items": {
+            "$ref": "#/definitions/ProjectionPoint"
+          },
+          "type": "array"
         },
         "projected_terminal_value": {
           "anyOf": [
@@ -1422,8 +2163,13 @@
         "total_contributed": {
           "$ref": "#/definitions/Money"
         },
+        "twrr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "xirr": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": [
             "string",
             "null"
@@ -1514,6 +2260,135 @@
                 "kind"
               ],
               "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `weeks` weeks from the start date (`weeks >= 1`).",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "every_n_weeks"
+                  ],
+                  "type": "string"
+                },
+                "weeks": {
+                  "description": "Week step, `>= 1`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "weeks"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `months` months on IST day `day` (`months >= 1`, `day` in `1..=28`).",
+              "properties": {
+                "day": {
+                  "description": "Day of month, `1..=28`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "every_n_months"
+                  ],
+                  "type": "string"
+                },
+                "months": {
+                  "description": "Month step, `>= 1`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "day",
+                "kind",
+                "months"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `days` calendar days from the start date (`days >= 1`).",
+              "properties": {
+                "days": {
+                  "description": "Day step, `>= 1`.",
+                  "format": "uint16",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "every_n_days"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "kind"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "ContributionSizing": {
+          "description": "How each periodic installment is sized.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "A fixed monetary amount per installment.",
+              "properties": {
+                "amount": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/Money"
+                    }
+                  ],
+                  "description": "Positive amount per installment."
+                },
+                "kind": {
+                  "enum": [
+                    "fixed_amount"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "`lots * basket_cost` per installment, priced by the caller at each scheduled session. `lots == 0` is a cashless rebalance.",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "basket_lots"
+                  ],
+                  "type": "string"
+                },
+                "lots": {
+                  "description": "Number of whole-basket lots.",
+                  "format": "uint32",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "lots"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -1555,7 +2430,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -1579,6 +2453,13 @@
         "cadence": {
           "$ref": "#/definitions/ContributionCadence"
         },
+        "contribution_end_date": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "initial_capital": {
           "$ref": "#/definitions/Money"
         },
@@ -1587,8 +2468,29 @@
           "minimum": 0.0,
           "type": "integer"
         },
+        "max_installments": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "periodic_amount": {
           "$ref": "#/definitions/Money"
+        },
+        "rebalance_after_sip": {
+          "type": "boolean"
+        },
+        "sizing": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ContributionSizing"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "start_date_ist": {
           "format": "date",
@@ -1599,7 +2501,6 @@
         "cadence",
         "initial_capital",
         "installments",
-        "periodic_amount",
         "start_date_ist"
       ],
       "title": "CashFlowSchedule",
@@ -1610,7 +2511,7 @@
       "additionalProperties": false,
       "definitions": {
         "MarketCapBucket": {
-          "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-finance`.",
+          "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-compute`.",
           "oneOf": [
             {
               "description": "Large capitalization tier.",
@@ -2101,7 +3002,7 @@
           ]
         },
         "FeeBreakdown": {
-          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
+          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
           "properties": {
             "brokerage": {
               "allOf": [
@@ -2206,7 +3107,7 @@
                 "amount": "0",
                 "currency": "Inr"
               },
-              "description": "Total transaction cost charged on this fill (brokerage, statutory levies, and exchange charges combined), in the fill's currency.\n\nDefaults to zero for callers that don't yet have cost data (e.g. a simulated/paper fill). The statutory calculation itself lives in `tantra-market` (`tantra-market-finance::india::costs`); this crate only owns the contract."
+              "description": "Total transaction cost charged on this fill (brokerage, statutory levies, and exchange charges combined), in the fill's currency.\n\nDefaults to zero for callers that don't yet have cost data (e.g. a simulated/paper fill). The statutory calculation itself lives in `tantra-market` (`tantra-market-compute::finance::india::costs`); this crate only owns the contract."
             },
             "fee_breakdown": {
               "anyOf": [
@@ -2324,7 +3225,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -2401,7 +3301,6 @@
             },
             "current_volatility": {
               "description": "Current instrument volatility (ATR or price standard deviation), if computed.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -2508,7 +3407,6 @@
             },
             "target_weight": {
               "description": "Target portfolio weight (`allocated_notional / account_equity`).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -2545,7 +3443,6 @@
             },
             "max_adv_pct": {
               "description": "Maximum fraction of 20-day average daily volume a position may consume, if configured (e.g. `0.02` for 2% of ADV20).\n\nEnforced as an additional cap inside [`calculate_position_size`]: requires the request to carry [`PositionSizingRequest::adv20`].",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -2553,7 +3450,6 @@
             },
             "max_portfolio_risk_pct": {
               "description": "Maximum portfolio aggregate risk percentage, if configured.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -2580,7 +3476,6 @@
             },
             "max_weight_pct": {
               "description": "Maximum position weight (`allocated_notional / equity`) cap, if configured.\n\nEnforced as an additional cap inside [`calculate_position_size`]: the lot-rounded quantity is reduced so that `qty * entry_price / equity` never exceeds this fraction.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -2593,7 +3488,6 @@
             },
             "risk_pct": {
               "description": "Default risk fraction per trade (e.g. 0.01 for 1%).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -2613,7 +3507,6 @@
               "properties": {
                 "risk_pct": {
                   "description": "Risk fraction of equity (e.g. 0.01 represents 1%).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "type": {
@@ -2641,7 +3534,6 @@
                 },
                 "target_annual_vol": {
                   "description": "Target annualized volatility (e.g. 0.15 for 15%).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "type": {
@@ -2664,12 +3556,10 @@
               "properties": {
                 "fraction": {
                   "description": "Kelly multiplier fraction (e.g. 0.5 for half-Kelly).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "payoff_ratio": {
                   "description": "Payoff ratio (average win / average loss).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "type": {
@@ -2680,7 +3570,6 @@
                 },
                 "win_rate": {
                   "description": "Expected historical win rate in `[0, 1]`.",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 }
               },
@@ -3061,7 +3950,6 @@
           "properties": {
             "attempted_value": {
               "description": "Numeric value that was attempted (e.g. order notional, quantity).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "instrument": {
@@ -3089,7 +3977,6 @@
             },
             "threshold_limit": {
               "description": "Maximum or minimum threshold allowed by the risk rule.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "timestamp": {
@@ -3356,7 +4243,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -3375,7 +4261,7 @@
           "type": "object"
         }
       },
-      "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
+      "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
       "properties": {
         "brokerage": {
           "allOf": [
@@ -3729,7 +4615,7 @@
           ]
         },
         "FeeBreakdown": {
-          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
+          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
           "properties": {
             "brokerage": {
               "allOf": [
@@ -3831,7 +4717,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -3951,7 +4836,7 @@
             "amount": "0",
             "currency": "Inr"
           },
-          "description": "Total transaction cost charged on this fill (brokerage, statutory levies, and exchange charges combined), in the fill's currency.\n\nDefaults to zero for callers that don't yet have cost data (e.g. a simulated/paper fill). The statutory calculation itself lives in `tantra-market` (`tantra-market-finance::india::costs`); this crate only owns the contract."
+          "description": "Total transaction cost charged on this fill (brokerage, statutory levies, and exchange charges combined), in the fill's currency.\n\nDefaults to zero for callers that don't yet have cost data (e.g. a simulated/paper fill). The statutory calculation itself lives in `tantra-market` (`tantra-market-compute::finance::india::costs`); this crate only owns the contract."
         },
         "fee_breakdown": {
           "anyOf": [
@@ -4307,7 +5192,6 @@
         },
         "tick_size": {
           "description": "Minimum price movement (strictly positive).",
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "underlying": {
@@ -4413,7 +5297,7 @@
     },
     "MarketCapBucket": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-finance`.",
+      "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-compute`.",
       "oneOf": [
         {
           "description": "Large capitalization tier.",
@@ -4831,7 +5715,6 @@
       "properties": {
         "amount": {
           "description": "Exact amount",
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "currency": {
@@ -4892,7 +5775,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -5084,22 +5966,46 @@
           "$ref": "#/definitions/Money"
         },
         "breakeven_move_pct": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
+        "exposure_margin": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "fee_drag_bps": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "iv_expected_move_1sigma_pct": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
+        },
+        "lot_cost": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lot_size": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "max_loss": {
           "$ref": "#/definitions/Money"
         },
         "max_loss_pct_of_capital": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "required_premium_or_margin": {
@@ -5107,6 +6013,26 @@
         },
         "round_trip_fees": {
           "$ref": "#/definitions/Money"
+        },
+        "span_margin": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spread_hedge_benefit": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "theta_per_day": {
           "$ref": "#/definitions/Money"
@@ -5371,7 +6297,7 @@
           ]
         },
         "FeeBreakdown": {
-          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
+          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
           "properties": {
             "brokerage": {
               "allOf": [
@@ -5473,7 +6399,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -5778,7 +6703,7 @@
                 "amount": "0",
                 "currency": "Inr"
               },
-              "description": "Total transaction cost charged on this fill (brokerage, statutory levies, and exchange charges combined), in the fill's currency.\n\nDefaults to zero for callers that don't yet have cost data (e.g. a simulated/paper fill). The statutory calculation itself lives in `tantra-market` (`tantra-market-finance::india::costs`); this crate only owns the contract."
+              "description": "Total transaction cost charged on this fill (brokerage, statutory levies, and exchange charges combined), in the fill's currency.\n\nDefaults to zero for callers that don't yet have cost data (e.g. a simulated/paper fill). The statutory calculation itself lives in `tantra-market` (`tantra-market-compute::finance::india::costs`); this crate only owns the contract."
             },
             "fee_breakdown": {
               "anyOf": [
@@ -6309,7 +7234,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -6413,7 +7337,6 @@
             },
             "limit": {
               "description": "Configured limit.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "subject": {
@@ -6422,7 +7345,6 @@
             },
             "weight_after": {
               "description": "Weight after the proposed change.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -6576,13 +7498,35 @@
           ],
           "type": "object"
         },
+        "InstrumentWeight": {
+          "additionalProperties": false,
+          "description": "Weight of one instrument in a portfolio (gap 0013).",
+          "properties": {
+            "instrument": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/InstrumentId"
+                }
+              ],
+              "description": "Instrument."
+            },
+            "weight": {
+              "description": "Weight in `[0, 1]`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "instrument",
+            "weight"
+          ],
+          "type": "object"
+        },
         "MarginalCorrelation": {
           "additionalProperties": false,
           "description": "Correlation of a candidate instrument with the existing portfolio.",
           "properties": {
             "correlation": {
               "description": "Correlation in `[-1, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "instrument": {
@@ -6605,7 +7549,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -6633,7 +7576,6 @@
             },
             "weight": {
               "description": "Weight in `[0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -6647,20 +7589,28 @@
       "description": "Before/after portfolio concentration impact of a proposed change.",
       "properties": {
         "effective_n_after": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "effective_n_before": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "hhi_after": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "hhi_before": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
+        },
+        "instrument_weights_after": {
+          "items": {
+            "$ref": "#/definitions/InstrumentWeight"
+          },
+          "type": "array"
+        },
+        "instrument_weights_before": {
+          "items": {
+            "$ref": "#/definitions/InstrumentWeight"
+          },
+          "type": "array"
         },
         "marginal_correlations": {
           "default": [],
@@ -6670,11 +7620,9 @@
           "type": "array"
         },
         "max_single_weight_after": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "max_single_weight_before": {
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": "string"
         },
         "sector_weights_after": {
@@ -6835,7 +7783,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -6889,22 +7836,18 @@
           "properties": {
             "delta": {
               "description": "Price sensitivity.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "gamma": {
               "description": "Delta's sensitivity to price.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "theta": {
               "description": "Time decay.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "vega": {
               "description": "Sensitivity to implied volatility.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -7304,7 +8247,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -7362,7 +8304,6 @@
             },
             "max_adv_pct": {
               "description": "Maximum fraction of 20-day average daily volume a position may consume, if configured (e.g. `0.02` for 2% of ADV20).\n\nEnforced as an additional cap inside [`calculate_position_size`]: requires the request to carry [`PositionSizingRequest::adv20`].",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -7370,7 +8311,6 @@
             },
             "max_portfolio_risk_pct": {
               "description": "Maximum portfolio aggregate risk percentage, if configured.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -7397,7 +8337,6 @@
             },
             "max_weight_pct": {
               "description": "Maximum position weight (`allocated_notional / equity`) cap, if configured.\n\nEnforced as an additional cap inside [`calculate_position_size`]: the lot-rounded quantity is reduced so that `qty * entry_price / equity` never exceeds this fraction.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -7410,7 +8349,6 @@
             },
             "risk_pct": {
               "description": "Default risk fraction per trade (e.g. 0.01 for 1%).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -7430,7 +8368,6 @@
               "properties": {
                 "risk_pct": {
                   "description": "Risk fraction of equity (e.g. 0.01 represents 1%).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "type": {
@@ -7458,7 +8395,6 @@
                 },
                 "target_annual_vol": {
                   "description": "Target annualized volatility (e.g. 0.15 for 15%).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "type": {
@@ -7481,12 +8417,10 @@
               "properties": {
                 "fraction": {
                   "description": "Kelly multiplier fraction (e.g. 0.5 for half-Kelly).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "payoff_ratio": {
                   "description": "Payoff ratio (average win / average loss).",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },
                 "type": {
@@ -7497,7 +8431,6 @@
                 },
                 "win_rate": {
                   "description": "Expected historical win rate in `[0, 1]`.",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 }
               },
@@ -7573,7 +8506,6 @@
         },
         "current_volatility": {
           "description": "Current instrument volatility (ATR or price standard deviation), if computed.",
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": [
             "string",
             "null"
@@ -7753,7 +8685,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -7816,7 +8747,6 @@
         },
         "target_weight": {
           "description": "Target portfolio weight (`allocated_notional / account_equity`).",
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": [
             "string",
             "null"
@@ -7852,8 +8782,8 @@
           ]
         },
         "band_pct": {
+          "default": null,
           "description": "Band percentage if known (e.g., 0.05 for 5%, 0.10 for 10%, 0.20 for 20%)",
-          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": [
             "string",
             "null"
@@ -7969,7 +8899,6 @@
             },
             "limit": {
               "description": "Configured limit.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "subject": {
@@ -7978,7 +8907,6 @@
             },
             "weight_after": {
               "description": "Weight after the proposed change.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -8102,6 +9030,13 @@
               ],
               "description": "Estimated round-trip fees."
             },
+            "marginal_risk_contribution": {
+              "description": "Marginal (Euler) risk contribution (gap 0013).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "payoff": {
               "anyOf": [
                 {
@@ -8127,11 +9062,21 @@
             },
             "target_weight": {
               "description": "Target portfolio weight in `[0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
               ]
+            },
+            "validation": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ValidationBlock"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Per-candidate statistical validation (gap 0013)."
             }
           },
           "required": [
@@ -8144,12 +9089,23 @@
           "additionalProperties": false,
           "description": "Summary of a projected recurring-contribution plan.",
           "properties": {
-            "max_drawdown_pct": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "benchmark_xirr": {
               "type": [
                 "string",
                 "null"
               ]
+            },
+            "max_drawdown_pct": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "items": {
+                "$ref": "#/definitions/ProjectionPoint"
+              },
+              "type": "array"
             },
             "projected_terminal_value": {
               "anyOf": [
@@ -8167,8 +9123,13 @@
             "total_contributed": {
               "$ref": "#/definitions/Money"
             },
+            "twrr": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "xirr": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -8188,6 +9149,13 @@
             "cadence": {
               "$ref": "#/definitions/ContributionCadence"
             },
+            "contribution_end_date": {
+              "format": "date",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "initial_capital": {
               "$ref": "#/definitions/Money"
             },
@@ -8196,8 +9164,29 @@
               "minimum": 0.0,
               "type": "integer"
             },
+            "max_installments": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "periodic_amount": {
               "$ref": "#/definitions/Money"
+            },
+            "rebalance_after_sip": {
+              "type": "boolean"
+            },
+            "sizing": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ContributionSizing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "start_date_ist": {
               "format": "date",
@@ -8208,7 +9197,6 @@
             "cadence",
             "initial_capital",
             "installments",
-            "periodic_amount",
             "start_date_ist"
           ],
           "type": "object"
@@ -8286,6 +9274,135 @@
                 "kind"
               ],
               "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `weeks` weeks from the start date (`weeks >= 1`).",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "every_n_weeks"
+                  ],
+                  "type": "string"
+                },
+                "weeks": {
+                  "description": "Week step, `>= 1`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "weeks"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `months` months on IST day `day` (`months >= 1`, `day` in `1..=28`).",
+              "properties": {
+                "day": {
+                  "description": "Day of month, `1..=28`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "every_n_months"
+                  ],
+                  "type": "string"
+                },
+                "months": {
+                  "description": "Month step, `>= 1`.",
+                  "format": "uint8",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "day",
+                "kind",
+                "months"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every `days` calendar days from the start date (`days >= 1`).",
+              "properties": {
+                "days": {
+                  "description": "Day step, `>= 1`.",
+                  "format": "uint16",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "every_n_days"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "days",
+                "kind"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "ContributionSizing": {
+          "description": "How each periodic installment is sized.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "A fixed monetary amount per installment.",
+              "properties": {
+                "amount": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/Money"
+                    }
+                  ],
+                  "description": "Positive amount per installment."
+                },
+                "kind": {
+                  "enum": [
+                    "fixed_amount"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "`lots * basket_cost` per installment, priced by the caller at each scheduled session. `lots == 0` is a cashless rebalance.",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "basket_lots"
+                  ],
+                  "type": "string"
+                },
+                "lots": {
+                  "description": "Number of whole-basket lots.",
+                  "format": "uint32",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "lots"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -8294,7 +9411,6 @@
           "properties": {
             "baseline_sharpe": {
               "description": "Baseline (1× cost) annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -8303,17 +9419,14 @@
             },
             "retention_2x": {
               "description": "Retention `Sharpe_2x / Sharpe_1x` (0 when the baseline is not positive).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "stress_2x_sharpe": {
               "description": "Stressed (2× cost) annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "stress_3x_sharpe": {
               "description": "Severe-stress (3× cost) annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -8364,17 +9477,14 @@
           "properties": {
             "dsr": {
               "description": "Deflated Sharpe Ratio confidence `Φ(z) ∈ [0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "expected_max_sharpe": {
               "description": "Expected maximum Sharpe under the null hypothesis (`SR₀`).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "observed_sharpe": {
               "description": "The unadjusted observed Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -8383,12 +9493,10 @@
             },
             "standard_error": {
               "description": "Standard error of the observed Sharpe (skew/kurtosis adjusted).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "z_stat": {
               "description": "Test statistic `z = (ŜR - SR₀) / SE`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -8443,7 +9551,7 @@
           ]
         },
         "FeeBreakdown": {
-          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
+          "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
           "properties": {
             "brokerage": {
               "allOf": [
@@ -8509,7 +9617,6 @@
           "properties": {
             "holdout_sharpe": {
               "description": "Out-of-sample (holdout) Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -8518,12 +9625,10 @@
             },
             "retention_ratio": {
               "description": "Retention ratio `Sharpe_holdout / Sharpe_train`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "train_sharpe": {
               "description": "In-sample (training) Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -8571,6 +9676,29 @@
           ],
           "type": "object"
         },
+        "InstrumentWeight": {
+          "additionalProperties": false,
+          "description": "Weight of one instrument in a portfolio (gap 0013).",
+          "properties": {
+            "instrument": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/InstrumentId"
+                }
+              ],
+              "description": "Instrument."
+            },
+            "weight": {
+              "description": "Weight in `[0, 1]`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "instrument",
+            "weight"
+          ],
+          "type": "object"
+        },
         "MaKind": {
           "description": "Moving-average kind used by close-based trailing exits.",
           "oneOf": [
@@ -8596,7 +9724,6 @@
           "properties": {
             "correlation": {
               "description": "Correlation in `[-1, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "instrument": {
@@ -8619,7 +9746,6 @@
           "properties": {
             "amount": {
               "description": "Exact amount",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "currency": {
@@ -8648,17 +9774,14 @@
             },
             "drawdown_95": {
               "description": "95th-percentile worst-case maximum drawdown (drawdown VaR 95%).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "drawdown_99": {
               "description": "99th-percentile worst-case maximum drawdown (drawdown VaR 99%).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "median_max_drawdown": {
               "description": "Median maximum peak-to-trough drawdown across all simulated paths.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -8667,12 +9790,10 @@
             },
             "prob_loss": {
               "description": "Probability of a simulated path ending below its starting equity.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "prob_ruin": {
               "description": "Probability of a path hitting or breaching the ruin drawdown threshold.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "simulations_run": {
@@ -8702,22 +9823,46 @@
               "$ref": "#/definitions/Money"
             },
             "breakeven_move_pct": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
+            "exposure_margin": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "fee_drag_bps": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "iv_expected_move_1sigma_pct": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
+            },
+            "lot_cost": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lot_size": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "max_loss": {
               "$ref": "#/definitions/Money"
             },
             "max_loss_pct_of_capital": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "required_premium_or_margin": {
@@ -8725,6 +9870,26 @@
             },
             "round_trip_fees": {
               "$ref": "#/definitions/Money"
+            },
+            "span_margin": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "spread_hedge_benefit": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "theta_per_day": {
               "$ref": "#/definitions/Money"
@@ -8845,7 +10010,6 @@
             },
             "median_oos_percentile": {
               "description": "Median relative rank of the best in-sample model out-of-sample (`1.0` = always best, `0.0` = always worst).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -8854,7 +10018,6 @@
             },
             "pbo": {
               "description": "Probability of backtest overfitting, `PBO ∈ [0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -8896,20 +10059,28 @@
           "description": "Before/after portfolio concentration impact of a proposed change.",
           "properties": {
             "effective_n_after": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "effective_n_before": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "hhi_after": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "hhi_before": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
+            },
+            "instrument_weights_after": {
+              "items": {
+                "$ref": "#/definitions/InstrumentWeight"
+              },
+              "type": "array"
+            },
+            "instrument_weights_before": {
+              "items": {
+                "$ref": "#/definitions/InstrumentWeight"
+              },
+              "type": "array"
             },
             "marginal_correlations": {
               "default": [],
@@ -8919,11 +10090,9 @@
               "type": "array"
             },
             "max_single_weight_after": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "max_single_weight_before": {
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "sector_weights_after": {
@@ -8966,6 +10135,81 @@
           ],
           "type": "object"
         },
+        "ProjectionPoint": {
+          "additionalProperties": false,
+          "description": "One period of a projected cash-flow path (gap 0013).",
+          "properties": {
+            "contributed": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                }
+              ],
+              "description": "Cumulative contributed amount at this date."
+            },
+            "date_ist": {
+              "description": "Period date (IST calendar date).",
+              "format": "date",
+              "type": "string"
+            },
+            "residual_cash": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Carry-forward residual cash (unallocated remainder)."
+            },
+            "sleeve_weights": {
+              "description": "Sleeve (instrument) weights at this period.",
+              "items": {
+                "$ref": "#/definitions/InstrumentWeight"
+              },
+              "type": "array"
+            },
+            "value_p10": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bootstrap 10th-percentile portfolio value."
+            },
+            "value_p50": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bootstrap median portfolio value."
+            },
+            "value_p90": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Money"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bootstrap 90th-percentile portfolio value."
+            }
+          },
+          "required": [
+            "contributed",
+            "date_ist"
+          ],
+          "type": "object"
+        },
         "SectorWeight": {
           "additionalProperties": false,
           "description": "Weight of one sector in a portfolio.",
@@ -8976,7 +10220,6 @@
             },
             "weight": {
               "description": "Weight in `[0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -9164,7 +10407,6 @@
             },
             "min_progress_r": {
               "description": "Minimum progress (in R) required before the time stop expires.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "timeframe": {
@@ -9290,7 +10532,6 @@
             },
             "reward_risk": {
               "description": "Reward/risk of the first target.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "risk_at_stake": {
@@ -9303,7 +10544,6 @@
             },
             "risk_per_unit": {
               "description": "`|entry - initial_stop|`, the per-unit risk.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "side": {
@@ -9525,7 +10765,6 @@
           "properties": {
             "activation_after_r": {
               "description": "Trailing activates once the trade is `activation_after_r` multiples in profit.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "breakeven_after": {
@@ -9783,22 +11022,18 @@
           "properties": {
             "is_annual_return": {
               "description": "In-sample annualized (geometric) return.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "is_sharpe": {
               "description": "In-sample annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "oos_annual_return": {
               "description": "Out-of-sample annualized (geometric) return.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "oos_sharpe": {
               "description": "Out-of-sample annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -9807,7 +11042,6 @@
             },
             "wfe": {
               "description": "Walk-forward efficiency: `return_OOS / return_IS`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -10052,7 +11286,7 @@
           ]
         },
         "MarketCapBucket": {
-          "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-finance`.",
+          "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-compute`.",
           "oneOf": [
             {
               "description": "Large capitalization tier.",
@@ -11183,7 +12417,7 @@
           ]
         },
         "MarketCapBucket": {
-          "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-finance`.",
+          "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-compute`.",
           "oneOf": [
             {
               "description": "Large capitalization tier.",
@@ -11928,8 +13162,8 @@
               ]
             },
             "band_pct": {
+              "default": null,
               "description": "Band percentage if known (e.g., 0.05 for 5%, 0.10 for 10%, 0.20 for 20%)",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": [
                 "string",
                 "null"
@@ -12184,7 +13418,6 @@
           "properties": {
             "baseline_sharpe": {
               "description": "Baseline (1× cost) annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -12193,17 +13426,14 @@
             },
             "retention_2x": {
               "description": "Retention `Sharpe_2x / Sharpe_1x` (0 when the baseline is not positive).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "stress_2x_sharpe": {
               "description": "Stressed (2× cost) annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "stress_3x_sharpe": {
               "description": "Severe-stress (3× cost) annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -12221,17 +13451,14 @@
           "properties": {
             "dsr": {
               "description": "Deflated Sharpe Ratio confidence `Φ(z) ∈ [0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "expected_max_sharpe": {
               "description": "Expected maximum Sharpe under the null hypothesis (`SR₀`).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "observed_sharpe": {
               "description": "The unadjusted observed Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -12240,12 +13467,10 @@
             },
             "standard_error": {
               "description": "Standard error of the observed Sharpe (skew/kurtosis adjusted).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "z_stat": {
               "description": "Test statistic `z = (ŜR - SR₀) / SE`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -12264,7 +13489,6 @@
           "properties": {
             "holdout_sharpe": {
               "description": "Out-of-sample (holdout) Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -12273,12 +13497,10 @@
             },
             "retention_ratio": {
               "description": "Retention ratio `Sharpe_holdout / Sharpe_train`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "train_sharpe": {
               "description": "In-sample (training) Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -12301,17 +13523,14 @@
             },
             "drawdown_95": {
               "description": "95th-percentile worst-case maximum drawdown (drawdown VaR 95%).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "drawdown_99": {
               "description": "99th-percentile worst-case maximum drawdown (drawdown VaR 99%).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "median_max_drawdown": {
               "description": "Median maximum peak-to-trough drawdown across all simulated paths.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -12320,12 +13539,10 @@
             },
             "prob_loss": {
               "description": "Probability of a simulated path ending below its starting equity.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "prob_ruin": {
               "description": "Probability of a path hitting or breaching the ruin drawdown threshold.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "simulations_run": {
@@ -12358,7 +13575,6 @@
             },
             "median_oos_percentile": {
               "description": "Median relative rank of the best in-sample model out-of-sample (`1.0` = always best, `0.0` = always worst).",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -12367,7 +13583,6 @@
             },
             "pbo": {
               "description": "Probability of backtest overfitting, `PBO ∈ [0, 1]`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -12497,22 +13712,18 @@
           "properties": {
             "is_annual_return": {
               "description": "In-sample annualized (geometric) return.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "is_sharpe": {
               "description": "In-sample annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "oos_annual_return": {
               "description": "Out-of-sample annualized (geometric) return.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "oos_sharpe": {
               "description": "Out-of-sample annualized Sharpe ratio.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             },
             "passed": {
@@ -12521,7 +13732,6 @@
             },
             "wfe": {
               "description": "Walk-forward efficiency: `return_OOS / return_IS`.",
-              "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
               "type": "string"
             }
           },
@@ -12605,5 +13815,5 @@
   },
   "description": "Generated deterministically by tantra-ffi-codegen; do not edit by hand.",
   "title": "tantra-core wire schema",
-  "version": 12
+  "version": 21
 }

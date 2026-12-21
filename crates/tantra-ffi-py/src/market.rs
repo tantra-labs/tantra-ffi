@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyModule};
 
 use crate::decimal::decimal_to_pydecimal;
-use crate::error::parse_utc;
+use crate::error::{conversion_err, parse_utc};
 use crate::types::{InstrumentId, price_from_any, quantity_from_any};
 
 /// The deterministic "zero" timestamp used when a caller omits one.
@@ -104,18 +104,18 @@ impl Bar {
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
             None => tantra_core::Timeframe::D1,
         };
-        Ok(Self {
-            inner: tantra_core::Bar {
-                instrument: instrument.borrow().inner.clone(),
-                open: price_from_any(open)?,
-                high: price_from_any(high)?,
-                low: price_from_any(low)?,
-                close: price_from_any(close)?,
-                volume: quantity_from_any(volume)?,
-                timestamp: parse_utc(timestamp)?,
-                interval,
-            },
-        })
+        let inner = tantra_core::Bar::try_new(
+            instrument.borrow().inner.clone(),
+            interval,
+            price_from_any(open)?,
+            price_from_any(high)?,
+            price_from_any(low)?,
+            price_from_any(close)?,
+            quantity_from_any(volume)?,
+            parse_utc(timestamp)?,
+        )
+        .map_err(conversion_err)?;
+        Ok(Self { inner })
     }
 
     #[getter]

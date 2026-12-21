@@ -15,6 +15,7 @@ repository = "https://github.com/tantra-labs/tantra-ffi"
 [workspace.dependencies]
 # Canonical shared kernel and regulatory risk gate (sibling bounded contexts).
 tantra-core = { path = "../tantra-core" }
+tantra-research = { path = "../tantra-core/crates/tantra-research" }
 tantra-risk = { path = "../tantra-risk" }
 tantra-exec-paper = { path = "../tantra-exec/crates/tantra-exec-paper" }
 # Research math bound into the wheel (plan 0006 / gap 0012).

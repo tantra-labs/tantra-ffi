@@ -1,6 +1,7 @@
 //! Deterministic code generator for the `tantra-core` wire contract.
 //!
-//! Produces three artifacts from the canonical [`tantra_core`] wire types:
+//! Produces three artifacts from the canonical [`tantra_core`] and
+//! [`tantra_research`] wire types:
 //!
 //! 1. a combined JSON Schema document ([`domain_schema`]),
 //! 2. an OpenAPI 3.1 document ([`openapi_document`]), and
@@ -18,6 +19,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use tantra_core as core;
+use tantra_research as research;
 
 /// Schema version of the generated JSON Schema document, mirroring the wire
 /// contract version owned by `tantra_core`.
@@ -99,60 +101,60 @@ fn definitions() -> Value {
     );
     defs.insert(
         "ClassificationFilter".to_owned(),
-        schema_for_type::<core::ClassificationFilter>(),
+        schema_for_type::<research::ClassificationFilter>(),
     );
     defs.insert(
         "RelativeTo".to_owned(),
-        schema_for_type::<core::RelativeTo>(),
+        schema_for_type::<research::RelativeTo>(),
     );
     defs.insert(
         "RelativeStat".to_owned(),
-        schema_for_type::<core::RelativeStat>(),
+        schema_for_type::<research::RelativeStat>(),
     );
     defs.insert(
         "ScreenerScanRequest".to_owned(),
-        schema_for_type::<core::ScreenerScanRequest>(),
+        schema_for_type::<research::ScreenerScanRequest>(),
     );
     defs.insert(
         "ScreenerScanResponse".to_owned(),
-        schema_for_type::<core::ScreenerScanResponse>(),
+        schema_for_type::<research::ScreenerScanResponse>(),
     );
     defs.insert(
         "ScreenerFilterGroup".to_owned(),
-        schema_for_type::<core::ScreenerFilterGroup>(),
+        schema_for_type::<research::ScreenerFilterGroup>(),
     );
     defs.insert(
         "ScreenerFilterPredicate".to_owned(),
-        schema_for_type::<core::ScreenerFilterPredicate>(),
+        schema_for_type::<research::ScreenerFilterPredicate>(),
     );
     defs.insert(
         "MetricDefinition".to_owned(),
-        schema_for_type::<core::MetricDefinition>(),
+        schema_for_type::<research::MetricDefinition>(),
     );
     // v12 verifiable-research contracts (plan 0006 / gap 0012, root plan 0024).
     defs.insert(
         "ResearchDossier".to_owned(),
-        schema_for_type::<core::ResearchDossier>(),
+        schema_for_type::<research::ResearchDossier>(),
     );
     defs.insert(
         "VerificationReceipt".to_owned(),
-        schema_for_type::<core::VerificationReceipt>(),
+        schema_for_type::<research::VerificationReceipt>(),
     );
     defs.insert(
         "PortfolioImpactDelta".to_owned(),
-        schema_for_type::<core::PortfolioImpactDelta>(),
+        schema_for_type::<research::PortfolioImpactDelta>(),
     );
     defs.insert(
         "PayoffCurveSpec".to_owned(),
-        schema_for_type::<core::PayoffCurveSpec>(),
+        schema_for_type::<research::PayoffCurveSpec>(),
     );
     defs.insert(
         "CandidateTradeSpec".to_owned(),
-        schema_for_type::<core::CandidateTradeSpec>(),
+        schema_for_type::<research::CandidateTradeSpec>(),
     );
     defs.insert(
         "CashFlowProjectionSummary".to_owned(),
-        schema_for_type::<core::CashFlowProjectionSummary>(),
+        schema_for_type::<research::CashFlowProjectionSummary>(),
     );
     defs.insert(
         "CashFlowSchedule".to_owned(),
@@ -385,9 +387,11 @@ class DepthLevel:
     def orders_count(self) -> int | None: ...
 
 class Bar:
-    def __init__(self, instrument: InstrumentId, open: Decimal | str, high: Decimal | str, low: Decimal | str, close: Decimal | str, volume: Decimal | str, timestamp: str) -> None: ...
+    def __init__(self, instrument: InstrumentId, open: Decimal | str, high: Decimal | str, low: Decimal | str, close: Decimal | str, volume: Decimal | str, timestamp: str, interval: str | None = None) -> None: ...
     @property
     def instrument(self) -> InstrumentId: ...
+    @property
+    def interval(self) -> str: ...
     @property
     def open(self) -> Decimal: ...
     @property
@@ -553,6 +557,7 @@ def evaluate_concentration(input_json: str, limits_json: str | None = None) -> s
 def validate_research_dossier(dossier_json: str) -> str: ...
 def cashflow_schedule_dates(schedule_json: str) -> list[str]: ...
 def cashflow_total_contributed(schedule_json: str) -> Decimal: ...
+def multi_period_cashflow_optimize(request_json: str, schedule: str = "india-discount-2026-04") -> str: ...
 "###
     .to_owned()
 }

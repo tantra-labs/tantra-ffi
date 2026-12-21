@@ -1,9 +1,4 @@
-"""Typed wrappers over the native research bindings (plan 0006 / gap 0012).
-
-Structured arguments are canonical JSON (str) or a Mapping serialised with
-exact ``Decimal`` handling; results are parsed with ``parse_float=Decimal`` so
-no float ever carries money.
-"""
+"""Typed wrappers over the native research bindings (plan 0006 / gap 0012)."""
 
 from __future__ import annotations
 
@@ -24,6 +19,7 @@ __all__ = [
     "estimate_round_trip_fees",
     "evaluate_concentration",
     "evaluate_options_suitability",
+    "multi_period_cashflow_optimize",
     "validate_research_dossier",
     "xirr",
 ]
@@ -111,3 +107,10 @@ def cashflow_schedule_dates(schedule: _Json) -> list[datetime.date]:
 def cashflow_total_contributed(schedule: _Json) -> Decimal:
     out: Decimal = _tantra.cashflow_total_contributed(_dump(schedule))
     return out
+
+
+def multi_period_cashflow_optimize(
+    request: _Json, schedule: str = FEE_SCHEDULE_ID
+) -> dict[str, Any]:
+    """Run the discrete SIP multi-period cash-flow optimizer (``CashFlowMpoPlan``)."""
+    return _load(_tantra.multi_period_cashflow_optimize(_dump(request), schedule))

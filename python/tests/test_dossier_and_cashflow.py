@@ -1,15 +1,19 @@
-"""Golden/parity tests for the native research bindings (plan 0006 / gap 0012)."""
+"""Golden/parity tests for the native research bindings (plan 0006 / gap 0012 / gap 0016)."""
 
 from __future__ import annotations
 
 import datetime
 import itertools
+import json
+from copy import deepcopy
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
 from tantra import _tantra, research
 
+_ROOT = Path(__file__).resolve().parents[3]
 INR = "Inr"
 
 
@@ -92,6 +96,89 @@ def test_cashflow_schedule() -> None:
     assert research.cashflow_total_contributed(s) == Decimal(240000)
 
 
+def test_cashflow_lot_sip_golden() -> None:
+    lot_sched = json.loads(
+        (_ROOT / "tantra-core/tests/golden/cashflow_lot_sip.json").read_text()
+    )
+    dates = research.cashflow_schedule_dates(lot_sched)
+    assert len(dates) == 12
+    assert dates[0].isoformat() == "2026-12-05"
+    assert all(a < b for a, b in itertools.pairwise(dates))
+    with pytest.raises(ValueError):
+        research.cashflow_total_contributed(lot_sched)
+
+
+def test_multi_period_cashflow_optimize_golden() -> None:
+    req_body = json.loads(
+        (
+            _ROOT
+            / "tantra-ledger/crates/tantra-ledger/tests/golden/allocation_cashflow_mpo_request_v1.json"
+        ).read_text()
+    )
+    req = {
+        "schedule": {
+            "initial_capital": money("50000"),
+            "periodic_amount": money("10000"),
+            "cadence": {"kind": "monthly_ist_day", "day": 5},
+            "installments": 2,
+            "start_date_ist": "2026-01-01",
+        },
+        **req_body,
+    }
+    out = research.multi_period_cashflow_optimize(req)
+    no_floats(out)
+    assert out["fee_schedule_id"] == research.FEE_SCHEDULE_ID
+    assert Decimal(out["total_contributed"]["amount"]) == Decimal(70000)
+    assert len(out["periods"]) == 3
+    invested = Decimal(out["total_invested"]["amount"])
+    fees = Decimal(out["total_fees"]["amount"])
+    cash = Decimal(out["final_cash"]["amount"])
+    assert invested + fees + cash == Decimal(70000)
+    holdings = {
+        h["instrument"]["symbol"]: Decimal(h["value"]) for h in out["final_holdings"]
+    }
+    assert holdings["CCC"] % Decimal(5) == 0
+
+    with pytest.raises(ValueError):
+        research.multi_period_cashflow_optimize(req, schedule="nope")
+
+    bad_cov = deepcopy(req)
+    bad_cov["steps"][0]["covariance"][0]["value"][1]["value"] = "0.02"
+    with pytest.raises(ValueError, match="step 0"):
+        research.multi_period_cashflow_optimize(bad_cov)
+
+    unknown_field = dict(req, unexpected=True)
+    with pytest.raises(_tantra.ConversionError):
+        research.multi_period_cashflow_optimize(unknown_field)
+
+
+def test_dossier_display_fields_golden() -> None:
+    dossier = json.loads(
+        (
+            _ROOT
+            / "tantra-core/crates/tantra-research/tests/golden/dossier_display_fields.json"
+        ).read_text()
+    )
+    plan = json.loads(
+        (
+            _ROOT
+            / "tantra-core/crates/tantra-research/schema/golden/trade_plan_long_signal_golden.json"
+        ).read_text()
+    )
+    dossier["candidates"][0]["plan"] = plan
+    out = research.validate_research_dossier(dossier)
+    no_floats(out)
+    assert len(out["portfolio_impact"]["instrument_weights_before"]) == 1
+    assert len(out["portfolio_impact"]["instrument_weights_after"]) == 2
+    assert out["candidates"][0]["validation"]["passed"] is True
+    assert Decimal(out["candidates"][0]["marginal_risk_contribution"]) == Decimal(
+        "0.031"
+    )
+    assert len(out["cash_flow"]["path"]) == 2
+    assert Decimal(out["cash_flow"]["twrr"]) == Decimal("0.12")
+    assert Decimal(out["cash_flow"]["benchmark_xirr"]) == Decimal("0.1")
+
+
 def test_options_suitability() -> None:
     base = {
         "available_capital": money("100000"),
@@ -161,5 +248,7 @@ def test_invalid_json() -> None:
         research.cashflow_schedule_dates("{bad")
     with pytest.raises(err):
         research.cashflow_total_contributed("{bad")
+    with pytest.raises(err):
+        research.multi_period_cashflow_optimize("{bad")
     with pytest.raises(err):
         research.validate_research_dossier("{}")
