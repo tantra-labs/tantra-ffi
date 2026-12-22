@@ -135,7 +135,12 @@ impl StrategyRunner {
 
     /// Register a SEBI algo ID on the internal gate.
     fn register_algo(&mut self, algo_id: &str) {
-        self.risk.register_algo(algo_id);
+        // Clock read at the FFI boundary (backtest harness audit record).
+        let _ = self.risk.register_algo_by(
+            &tantra_risk::OperatorId::service("python-strategy-runner"),
+            algo_id,
+            chrono::Utc::now(),
+        );
     }
 
     /// Trip the internal platform-wide emergency kill switch.
@@ -145,16 +150,23 @@ impl StrategyRunner {
         Ok(())
     }
 
-    fn resume_global(&mut self) {
-        self.risk.resume_global();
+    /// Resume from a manual halt; refused when a limit-breach halt is in force.
+    fn resume_global(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = crate::risk::audit(operator, ts_iso)?;
+        self.risk
+            .resume_global_by(&op, ts)
+            .map(|_| ())
+            .map_err(|e| crate::RiskRefused::new_err(format!("{e}; use resume_limit_halts")))
     }
 
-    fn set_reduce_only(&mut self) {
-        self.risk.set_reduce_only();
+    fn set_reduce_only(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = crate::risk::audit(operator, ts_iso)?;
+        let _ = self.risk.set_reduce_only_by(&op, ts);
+        Ok(())
     }
 
     fn is_halted(&self) -> bool {
-        self.risk.global_state.is_halted()
+        self.risk.global_state().is_halted()
     }
 
     /// Set a scrip price band on the internal gate.

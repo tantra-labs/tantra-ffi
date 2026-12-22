@@ -143,9 +143,11 @@ impl RiskEngine {
         Self { inner }
     }
 
-    /// Register a SEBI algo ID with the registry.
-    fn register_algo(&mut self, algo_id: &str) {
-        self.inner.register_algo(algo_id);
+    /// Register a SEBI algo ID with the registry (audited).
+    fn register_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        let _ = self.inner.register_algo_by(&op, algo_id, ts);
+        Ok(())
     }
 
     fn is_algo_registered(&self, algo_id: &str) -> bool {
@@ -153,16 +155,28 @@ impl RiskEngine {
     }
 
     /// Suspend a registered algo ID (SEBI Retail Algo Circular).
-    fn suspend_algo(&mut self, algo_id: &str, reason: &str) {
-        self.inner.suspend_algo(algo_id, reason);
+    fn suspend_algo(
+        &mut self,
+        algo_id: &str,
+        reason: &str,
+        operator: &str,
+        ts_iso: &str,
+    ) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        let _ = self.inner.suspend_algo_by(&op, algo_id, reason, ts);
+        Ok(())
     }
 
-    fn reactivate_algo(&mut self, algo_id: &str) {
-        self.inner.reactivate_algo(algo_id);
+    fn reactivate_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        let _ = self.inner.reactivate_algo_by(&op, algo_id, ts);
+        Ok(())
     }
 
-    fn unregister_algo(&mut self, algo_id: &str) {
-        self.inner.unregister_algo(algo_id);
+    fn unregister_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        let _ = self.inner.unregister_algo_by(&op, algo_id, ts);
+        Ok(())
     }
 
     /// Trip the platform-wide emergency kill switch.
@@ -172,20 +186,34 @@ impl RiskEngine {
         Ok(())
     }
 
-    fn resume_global(&mut self) {
-        self.inner.resume_global();
+    /// Resume from a manual halt; refused when a limit-breach halt is in force.
+    fn resume_global(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        self.inner
+            .resume_global_by(&op, ts)
+            .map(|_| ())
+            .map_err(|e| crate::RiskRefused::new_err(format!("{e}; use resume_limit_halts")))
     }
 
-    fn set_reduce_only(&mut self) {
-        self.inner.set_reduce_only();
+    /// Resume every limit-breach halt (audited).
+    fn resume_limit_halts(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        let _ = self.inner.resume_limit_halts_by(&op, ts);
+        Ok(())
+    }
+
+    fn set_reduce_only(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+        let (op, ts) = audit(operator, ts_iso)?;
+        let _ = self.inner.set_reduce_only_by(&op, ts);
+        Ok(())
     }
 
     fn is_halted(&self) -> bool {
-        self.inner.global_state.is_halted()
+        self.inner.global_state().is_halted()
     }
 
     fn global_state(&self) -> &'static str {
-        match &self.inner.global_state {
+        match self.inner.global_state() {
             tantra_risk::GlobalState::Active => "ACTIVE",
             tantra_risk::GlobalState::ReduceOnly => "REDUCE_ONLY",
             tantra_risk::GlobalState::Halted { .. } => "HALTED",
@@ -294,4 +322,14 @@ pub(crate) fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RiskLimits>()?;
     m.add_class::<RiskEngine>()?;
     Ok(())
+}
+
+/// Validate an operator id and parse the audit timestamp.
+pub(crate) fn audit(
+    operator: &str,
+    ts_iso: &str,
+) -> PyResult<(tantra_risk::OperatorId, chrono::DateTime<chrono::Utc>)> {
+    let op = tantra_risk::OperatorId::new(operator).map_err(crate::error::conversion_err)?;
+    let ts = crate::error::parse_utc(ts_iso)?;
+    Ok((op, ts))
 }

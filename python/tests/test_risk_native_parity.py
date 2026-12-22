@@ -15,11 +15,11 @@ GOLDEN = json.loads((Path(__file__).parent / "golden" / "risk_golden.json").read
 def _apply(engine: Any, step: dict[str, str]) -> None:
     op = step["op"]
     if op == "register_algo":
-        engine.register_algo(step["algo_id"])
+        engine.register_algo(step["algo_id"], "golden", TS)
     elif op == "halt_global":
         engine.halt_global("golden", TS)
     elif op == "set_reduce_only":
-        engine.set_reduce_only()
+        engine.set_reduce_only("golden", TS)
     elif op == "price_band":
         engine.set_price_band(
             _tantra.InstrumentId.from_str(step["symbol"]),

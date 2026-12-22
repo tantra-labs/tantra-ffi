@@ -138,5 +138,5 @@ def test_check_order_refuses_unregistered_algo() -> None:
 
 def test_check_order_passes_once_registered() -> None:
     engine = _tantra.RiskEngine()
-    engine.register_algo("algo-1")
+    engine.register_algo("algo-1", "desk", "2026-01-05T04:00:00Z")
     check_order(engine, _order())

@@ -15,7 +15,7 @@ use tantra_core::uuid::Uuid;
 use tantra_core::{
     Exchange, InstrumentId, OrderRequest, OrderSide, OrderType, Price, PriceBand, Quantity,
 };
-use tantra_risk::{OtrConfig, RiskEngine, RiskLimits};
+use tantra_risk::{OperatorId, OtrConfig, RiskEngine, RiskLimits};
 
 const TS: &str = "2026-11-05T09:30:00+05:30";
 const ALGO: &str = "algo-1";
@@ -190,9 +190,14 @@ fn evaluate(mut case: Value) -> Result<Value, Box<dyn std::error::Error>> {
     let steps = case["setup"].as_array().cloned().unwrap_or_default();
     for s in &steps {
         match s["op"].as_str().unwrap_or_default() {
-            "register_algo" => engine.register_algo(s["algo_id"].as_str().unwrap_or_default()),
+            "register_algo" => {
+                let id = s["algo_id"].as_str().unwrap_or_default();
+                let _ = engine.register_algo_by(&OperatorId::service("golden"), id, now);
+            }
             "halt_global" => engine.halt_global("golden", now),
-            "set_reduce_only" => engine.set_reduce_only(),
+            "set_reduce_only" => {
+                let _ = engine.set_reduce_only_by(&OperatorId::service("golden"), now);
+            }
             "price_band" => {
                 let p = |k: &str| -> Result<Price, Box<dyn std::error::Error>> {
                     Ok(Price::try_new(dec(s[k].as_str().unwrap_or_default())?)?)
