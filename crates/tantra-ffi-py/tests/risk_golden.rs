@@ -192,7 +192,11 @@ fn evaluate(mut case: Value) -> Result<Value, Box<dyn std::error::Error>> {
         match s["op"].as_str().unwrap_or_default() {
             "register_algo" => {
                 let id = s["algo_id"].as_str().unwrap_or_default();
-                let _ = engine.register_algo_by(&OperatorId::service("golden"), id, now);
+                let _ = engine.register_algo_by(
+                    &OperatorId::service("golden"),
+                    &tantra_core::AlgoId::new(id),
+                    now,
+                );
             }
             "halt_global" => engine.halt_global("golden", now),
             "set_reduce_only" => {

@@ -134,13 +134,16 @@ impl StrategyRunner {
     }
 
     /// Register a SEBI algo ID on the internal gate.
-    fn register_algo(&mut self, algo_id: &str) {
+    fn register_algo(&mut self, algo_id: &str) -> PyResult<()> {
+        let id = tantra_core::AlgoId::parse(algo_id)
+            .map_err(|e| PyValueError::new_err(format!("invalid algo_id: {e}")))?;
         // Clock read at the FFI boundary (backtest harness audit record).
         let _ = self.risk.register_algo_by(
             &tantra_risk::OperatorId::service("python-strategy-runner"),
-            algo_id,
+            &id,
             chrono::Utc::now(),
         );
+        Ok(())
     }
 
     /// Trip the internal platform-wide emergency kill switch.

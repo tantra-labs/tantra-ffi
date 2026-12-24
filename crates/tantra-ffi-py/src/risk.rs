@@ -146,7 +146,9 @@ impl RiskEngine {
     /// Register a SEBI algo ID with the registry (audited).
     fn register_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
-        let _ = self.inner.register_algo_by(&op, algo_id, ts);
+        let id = tantra_core::AlgoId::parse(algo_id)
+            .map_err(|e| PyValueError::new_err(format!("invalid algo_id: {e}")))?;
+        let _ = self.inner.register_algo_by(&op, &id, ts);
         Ok(())
     }
 
