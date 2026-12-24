@@ -1,3 +1,4 @@
+from typing import Any
 from decimal import Decimal
 
 import pytest
@@ -79,3 +80,63 @@ def test_validate_intent_rejections() -> None:
 
 def test_int_and_str_quantity_equal() -> None:
     assert OrderIntent.market_buy(IID, 10) == OrderIntent.market_buy(IID, "10")
+
+
+def _order_request(**kw: object) -> Any:
+    from tantra import _tantra
+
+    return _tantra.OrderRequest(
+        _tantra.InstrumentId("NSE", "RELIANCE"),
+        _tantra.OrderSide("BUY"),
+        "MARKET",
+        "1",
+        "algo",
+        **kw,  # type: ignore[arg-type]
+    )
+
+
+def _fill_report(**kw: object) -> Any:
+    from tantra import _tantra
+
+    return _tantra.FillReport(
+        "f1",
+        "o1",
+        "00000000-0000-0000-0000-000000000001",
+        _tantra.InstrumentId("NSE", "RELIANCE"),
+        _tantra.OrderSide("BUY"),
+        "100",
+        "1",
+        "algo",
+        "2026-01-01T00:00:00Z",
+        **kw,  # type: ignore[arg-type]
+    )
+
+
+def test_product_defaults_to_delivery() -> None:
+    req = _order_request()
+    fill = _fill_report()
+    assert req.product == "delivery"
+    assert fill.product == "delivery"
+    assert req.to_dict()["product"] == "delivery"
+    assert fill.to_dict()["product"] == "delivery"
+
+
+def test_product_round_trips() -> None:
+    req = _order_request(product="intraday")
+    fill = _fill_report(product="cover_order")
+    assert req.product == "intraday"
+    assert req.to_dict()["product"] == "intraday"
+    assert fill.product == "cover_order"
+    assert fill.to_dict()["product"] == "cover_order"
+
+
+def test_product_alias_normalised() -> None:
+    assert _order_request(product="mis_intraday").product == "intraday"
+    assert _fill_report(product="mis_intraday").product == "intraday"
+
+
+def test_product_unknown_raises() -> None:
+    with pytest.raises(ValueError):
+        _order_request(product="bogus")
+    with pytest.raises(ValueError):
+        _fill_report(product="bogus")

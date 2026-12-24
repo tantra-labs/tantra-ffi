@@ -19,6 +19,25 @@ fn side_code(side: tantra_core::OrderSide) -> &'static str {
     }
 }
 
+fn product_code(p: tantra_core::Product) -> &'static str {
+    match p {
+        tantra_core::Product::Delivery => "delivery",
+        tantra_core::Product::Intraday => "intraday",
+        tantra_core::Product::Normal => "normal",
+        tantra_core::Product::Mtf => "mtf",
+        tantra_core::Product::CoverOrder => "cover_order",
+        tantra_core::Product::BracketOrder => "bracket_order",
+    }
+}
+
+fn parse_product(s: &str) -> PyResult<tantra_core::Product> {
+    serde_json::from_value(serde_json::Value::String(s.to_owned())).map_err(|_| {
+        pyo3::exceptions::PyValueError::new_err(format!(
+            "invalid product {s:?}; expected one of delivery, intraday, normal, mtf, cover_order, bracket_order"
+        ))
+    })
+}
+
 fn parse_uuid(s: &str) -> PyResult<tantra_core::uuid::Uuid> {
     tantra_core::uuid::Uuid::parse_str(s)
         .map_err(|e| conversion_err(format!("invalid client_order_id {s:?}: {e}")))
@@ -43,7 +62,7 @@ impl OrderRequest {
 impl OrderRequest {
     #[new]
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (instrument, side, order_type, quantity, algo_id, *, client_order_id=None, limit_price=None, trigger_price=None, tif="DAY", tag=None))]
+    #[pyo3(signature = (instrument, side, order_type, quantity, algo_id, *, client_order_id=None, limit_price=None, trigger_price=None, tif="DAY", tag=None, product=None))]
     fn new(
         instrument: &Bound<'_, InstrumentId>,
         side: &Bound<'_, OrderSide>,
@@ -55,6 +74,7 @@ impl OrderRequest {
         trigger_price: Option<&Bound<'_, PyAny>>,
         tif: &str,
         tag: Option<&str>,
+        product: Option<&str>,
     ) -> PyResult<Self> {
         let order_type = match order_type.to_uppercase().as_str() {
             "MARKET" => tantra_core::OrderType::Market,
@@ -110,7 +130,15 @@ impl OrderRequest {
         inner = inner.with_client_id("python");
         inner.tif = tif;
         inner.tag = tag.map(ToOwned::to_owned);
+        if let Some(p) = product {
+            inner = inner.with_product(parse_product(p)?);
+        }
         Ok(Self { inner })
+    }
+
+    #[getter]
+    fn product(&self) -> &'static str {
+        product_code(self.inner.product)
     }
 
     #[getter]
@@ -189,6 +217,7 @@ impl OrderRequest {
         dict.set_item("tif", self.tif())?;
         dict.set_item("algo_id", self.inner.algo_id.as_str())?;
         dict.set_item("tag", self.inner.tag.clone().unwrap_or_default())?;
+        dict.set_item("product", self.product())?;
         Ok(dict.into_any())
     }
 }
@@ -275,6 +304,7 @@ impl FillReport {
 impl FillReport {
     #[new]
     #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (fill_id, order_id, client_order_id, instrument, side, price, quantity, algo_id, timestamp, *, product=None))]
     fn new(
         fill_id: &str,
         order_id: &str,
@@ -285,21 +315,29 @@ impl FillReport {
         quantity: &Bound<'_, PyAny>,
         algo_id: &str,
         timestamp: &str,
+        product: Option<&str>,
     ) -> PyResult<Self> {
-        Ok(Self {
-            inner: tantra_core::FillReport::new(
-                fill_id,
-                order_id,
-                parse_uuid(client_order_id)?,
-                instrument.borrow().inner.clone(),
-                side.borrow().inner,
-                price_from_any(price)?,
-                quantity_from_any(quantity)?,
-                algo_id,
-                parse_utc(timestamp)?,
-                "python",
-            ),
-        })
+        let mut inner = tantra_core::FillReport::new(
+            fill_id,
+            order_id,
+            parse_uuid(client_order_id)?,
+            instrument.borrow().inner.clone(),
+            side.borrow().inner,
+            price_from_any(price)?,
+            quantity_from_any(quantity)?,
+            algo_id,
+            parse_utc(timestamp)?,
+            "python",
+        );
+        if let Some(p) = product {
+            inner = inner.with_product(parse_product(p)?);
+        }
+        Ok(Self { inner })
+    }
+
+    #[getter]
+    fn product(&self) -> &'static str {
+        product_code(self.inner.product)
     }
 
     #[getter]
@@ -363,6 +401,7 @@ impl FillReport {
         dict.set_item("quantity", self.inner.quantity.value().to_string())?;
         dict.set_item("algo_id", self.inner.algo_id.as_str())?;
         dict.set_item("timestamp", self.inner.timestamp.to_rfc3339())?;
+        dict.set_item("product", self.product())?;
         Ok(dict.into_any())
     }
 }
