@@ -57,12 +57,12 @@ impl Decision {
     }
 
     /// String-valued dict with the keys available on this variant
-    /// (`action`, `symbol`, `side`, `qty`, `price_limit`, `algo_id`, ...).
+    /// (`action`, `symbol`, `exchange`, `instrument`, `side`, `qty`, `price_limit`, `algo_id`, ...).
     fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let dict = PyDict::new(py);
         match &self.inner {
             tantra_core::Decision::PlaceOrder {
-                symbol,
+                instrument,
                 side,
                 qty,
                 price_limit,
@@ -70,13 +70,15 @@ impl Decision {
                 rationale,
             } => {
                 dict.set_item("action", "place_order")?;
-                dict.set_item("symbol", symbol)?;
+                dict.set_item("symbol", instrument.symbol())?;
+                dict.set_item("exchange", instrument.exchange().to_string())?;
+                dict.set_item("instrument", instrument.to_string())?;
                 dict.set_item("side", side_code(*side))?;
                 dict.set_item("qty", qty.value().to_string())?;
                 if let Some(price) = price_limit {
                     dict.set_item("price_limit", price.value().to_string())?;
                 }
-                dict.set_item("algo_id", algo_id)?;
+                dict.set_item("algo_id", algo_id.as_str())?;
                 if let Some(reason) = rationale {
                     dict.set_item("rationale", reason)?;
                 }
@@ -96,7 +98,7 @@ impl Decision {
                 if let Some(price) = new_price {
                     dict.set_item("new_price", price.value().to_string())?;
                 }
-                dict.set_item("algo_id", algo_id)?;
+                dict.set_item("algo_id", algo_id.as_str())?;
                 if let Some(reason) = rationale {
                     dict.set_item("rationale", reason)?;
                 }
@@ -109,7 +111,7 @@ impl Decision {
                 dict.set_item("action", "cancel_order")?;
                 dict.set_item("instrument", instrument.to_string())?;
                 if let Some(id) = algo_id {
-                    dict.set_item("algo_id", id)?;
+                    dict.set_item("algo_id", id.as_str())?;
                 }
                 if let Some(reason) = rationale {
                     dict.set_item("rationale", reason)?;
@@ -118,7 +120,7 @@ impl Decision {
             tantra_core::Decision::CancelAll { algo_id, reason } => {
                 dict.set_item("action", "cancel_all")?;
                 if let Some(id) = algo_id {
-                    dict.set_item("algo_id", id)?;
+                    dict.set_item("algo_id", id.as_str())?;
                 }
                 if let Some(reason) = reason {
                     dict.set_item("reason", reason)?;

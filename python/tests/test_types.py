@@ -117,3 +117,14 @@ def test_decision_from_json():
 def test_decision_bad_json_raises_conversion_error():
     with pytest.raises(_tantra.ConversionError):
         _tantra.Decision.from_json("{nope")
+
+
+def test_decision_place_order_instrument_dict():
+    decision = _tantra.Decision.from_json(
+        '{"action":"place_order","instrument":"BSE:TCS","side":"BUY",'
+        '"qty":"10","algo_id":"algo-1"}'
+    )
+    d = decision.to_dict()
+    assert d["symbol"] == "TCS"
+    assert d["exchange"] == "BSE"
+    assert d["instrument"] == "BSE:TCS"
