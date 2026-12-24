@@ -12,9 +12,12 @@ from typing import Any, Literal, TypedDict
 
 AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
+BuildupPhaseDto = Literal["long_buildup", "short_buildup", "short_covering", "long_unwinding", "neutral"]
 Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
+DerivativesSource = Literal["lakehouse", "live_buffer"]
 ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "bad_gateway"]
 Exchange = Literal["NSE", "BSE", "NFO", "MCX", "CDS"]
+FuturesCycleRegimeDto = Literal["range_bound_option_sell", "sustained_accumulation", "sustained_distribution"]
 HedgeLegSideDto = Literal["buy", "sell"]
 HedgeOptionKindDto = Literal["spot", "future", "call", "put"]
 HedgeStructureKindDto = Literal["unhedged", "bull_call_spread", "bear_put_spread", "bull_put_credit_spread", "bear_call_credit_spread", "zone_iron_condor", "protective_collar", "calendar_roll"]
@@ -47,6 +50,7 @@ RiskRefusal = Any
 RiskStrictness = Literal["fail_closed", "permissive"]
 RollBasisMode = Literal["gross_spot", "include_roll_basis", "net_after_spread_and_costs"]
 SignalDirectionDto = Literal["long", "short"]
+SmartOiSideDto = Literal["resistance", "support"]
 SpotSource = Literal["latest_quote", "last_bar_close", "median_strike_anchor"]
 StopKindDto = Literal["initial", "trailing", "breakeven", "target"]
 StreakDirection = Literal["positive", "negative"]
@@ -79,6 +83,28 @@ class AssetClassCatalogGroup(TypedDict, total=False):
     instruments: list[CatalogInstrumentEntry]
     label: str
     schedules: list[ScheduleOption]
+
+
+class BacktestEquityPoint(TypedDict, total=False):
+    """One daily point of a backtest equity curve."""
+
+    date: str
+    equity: str
+
+
+class BacktestMetrics(TypedDict, total=False):
+    """Headline performance numbers for a completed backtest."""
+
+    equity_curve: list[BacktestEquityPoint]
+    max_drawdown: str
+    net_pnl: str
+    sharpe: str
+    total_contributed: str | None
+    total_fees: str | None
+    total_return: str
+    trades: int
+    twrr: str | None
+    xirr: str | None
 
 
 class CatalogInstrumentEntry(TypedDict, total=False):
@@ -639,6 +665,46 @@ class FrictionSummary(TypedDict, total=False):
     per_period_statutory_bps: str
 
 
+class FuturesBuildupCycleResponse(TypedDict, total=False):
+    """Response of `GET /api/v2/futures/buildup-cycle`."""
+
+    cycle: FuturesCycleDto
+    latest_annualized_carry_pct: str | None
+    latest_basis_pct: str | None
+    sessions: list[FuturesSessionDto]
+    underlying: str
+
+
+class FuturesCycleDto(TypedDict, total=False):
+    """Window summary of the 4-phase cycle scan."""
+
+    avg_basis_pct: str
+    avg_carry_pct: str
+    lb_days: int
+    lu_days: int
+    net_oi_chg_pct: str
+    regime: FuturesCycleRegimeDto
+    sb_days: int
+    sc_days: int
+    sessions_evaluated: int
+
+
+class FuturesSessionDto(TypedDict, total=False):
+    """One continuous near-month futures session."""
+
+    annualized_carry_pct: str
+    basis_pct: str
+    chg_in_oi: str
+    fut_close: str
+    near_expiry: str
+    oi_chg_pct: str
+    oi_contracts: str
+    phase: BuildupPhaseDto
+    price_chg_pct: str
+    spot_close: str
+    trade_date: str
+
+
 class GapAnalysis(TypedDict, total=False):
     """Tab 4: Overnight gap distribution, fill probability & continuation expectancy."""
 
@@ -1010,6 +1076,35 @@ class OptionsChainResponse(TypedDict, total=False):
     spot_source: SpotSource
 
 
+class OptionsOiPointDto(TypedDict, total=False):
+    """One minute-level point of the OI / PCR / straddle trajectory."""
+
+    as_of: str
+    atm_strike: str | None
+    ce_iv: str | None
+    ce_ltp: str | None
+    ce_oi: str
+    pcr: str
+    pe_ce_oi_diff: str
+    pe_iv: str | None
+    pe_ltp: str | None
+    pe_oi: str
+    spot: str | None
+    straddle_premium: str | None
+
+
+class OptionsOiTimeseriesResponse(TypedDict, total=False):
+    """Response of `GET /api/v2/options/oi-timeseries`."""
+
+    available_expiries: list[str]
+    expiry: str
+    points: list[OptionsOiPointDto]
+    smart_oi: Any
+    source: DerivativesSource
+    truncated: bool
+    underlying: str
+
+
 class OrbBacktestResult(TypedDict, total=False):
     """Tab 10: Complete 15m Opening Range Breakout + Flip simulation result."""
 
@@ -1206,6 +1301,33 @@ class PortfolioPosition(TypedDict, total=False):
     unrealized_pnl: str
 
 
+class PortfolioRebalanceRequest(TypedDict, total=False):
+    """`POST /portfolios/{id}/rebalance` request."""
+
+    ignore_unaffordable: bool
+    lots: str
+    sweep_residual: bool
+    universe: list[InstrumentId]
+
+
+class PortfolioRebalanceResponse(TypedDict, total=False):
+    """Dry-run rebalance preview."""
+
+    buys: list[RebalanceLegDto]
+    cash_after: str
+    currency: Currency
+    dry_run: bool
+    fees: str
+    ignored_unaffordable: list[InstrumentId]
+    per_stock_target: str
+    revision: int
+    sells: list[RebalanceLegDto]
+    sip_budget: str
+    target_quantities: list[RebalanceTargetDto]
+    total_equity_before_trades: str
+    unaffordable: list[InstrumentId]
+
+
 class Position(TypedDict, total=False):
     """An open intraday or carried position."""
 
@@ -1274,6 +1396,21 @@ class QuoteTick(TypedDict, total=False):
     prev_close: str | None
     receive_ts: str
     volume: str | None
+
+
+class RebalanceLegDto(TypedDict, total=False):
+    """One whole-share trade of the plan, priced at the live mark."""
+
+    instrument: InstrumentId
+    price: str
+    quantity: str
+
+
+class RebalanceTargetDto(TypedDict, total=False):
+    """Post-trade quantity of one instrument."""
+
+    instrument: InstrumentId
+    quantity: str
 
 
 class ResponseEnvelope(TypedDict, total=False):
@@ -1402,6 +1539,32 @@ class ScheduleOption(TypedDict, total=False):
     label: str
 
 
+class ScreenerQuery(TypedDict, total=False):
+    """`GET /screener/scans` query parameters."""
+
+    as_of: str | None
+    cursor: str | None
+    filters: str | None
+    limit: int | None
+    tf: str | None
+    universe: str | None
+
+
+class ScreenerResponse(TypedDict, total=False):
+    """Screener scan response."""
+
+    next_cursor: str | None
+    rows: list[ScreenerResultRow]
+    truncated: bool
+
+
+class ScreenerResultRow(TypedDict, total=False):
+    """One instrument that passed a screener scan."""
+
+    instrument_id: InstrumentId
+    metrics: dict[str, Any]
+
+
 class SideStreakStats(TypedDict, total=False):
     """Descriptive distribution stats for one streak polarity side."""
 
@@ -1418,6 +1581,39 @@ class SignalMarkerDto(TypedDict, total=False):
     kind: MarkerKindDto
     price: str
     side: MarkerSideDto
+
+
+class SmartOiBreakoutDto(TypedDict, total=False):
+    """An unwind breakout/breakdown signal off a [`SmartOiZoneDto`]."""
+
+    direction: str
+    trigger_strike: str
+    unwind_fraction: str
+    zone: SmartOiZoneDto
+
+
+class SmartOiDto(TypedDict, total=False):
+    """Smart OI clustering of the latest snapshot in the window."""
+
+    as_of: str
+    breakouts: list[SmartOiBreakoutDto]
+    resistance_zones: list[SmartOiZoneDto]
+    spot: str
+    strongest_resistance: str | None
+    strongest_support: str | None
+    support_zones: list[SmartOiZoneDto]
+
+
+class SmartOiZoneDto(TypedDict, total=False):
+    """A 3-strike institutional OI cluster."""
+
+    anchor_strike: str
+    cluster_oi: str
+    dominance_ratio: str
+    high_strike: str
+    low_strike: str
+    net_oi_change: str
+    side: SmartOiSideDto
 
 
 class Source(TypedDict, total=False):
