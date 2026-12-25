@@ -152,6 +152,9 @@ pub fn decimal_from_string<'py>(py: Python<'py>, s: &str) -> PyResult<Bound<'py,
 
 /// Build a Python `decimal.Decimal` from a `rust_decimal::Decimal`.
 pub fn decimal_to_pydecimal<'py>(py: Python<'py>, d: Decimal) -> PyResult<Bound<'py, PyAny>> {
+    // Normalise negative zero (`-0`) to positive zero: it compares equal but
+    // stringifies/hashes differently (gap 0015).
+    let d = if d.is_zero() { Decimal::ZERO } else { d };
     decimal_from_string(py, &d.to_string())
 }
 

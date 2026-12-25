@@ -165,13 +165,13 @@ fn bars_stream_roundtrip() {
         assert_eq!(decimal128_value(&batch, 4, 0), 245075000000_i128);
         assert_eq!(decimal128_value(&batch, 4, 1), 15025000000_i128);
 
-        // ts is a UTC microsecond timestamp (2024-01-15T09:30:00+05:30 == 04:00 UTC).
+        // ts is a UTC nanosecond timestamp (2024-01-15T09:30:00+05:30 == 04:00 UTC).
         let ts = batch
             .column(6)
             .as_any()
-            .downcast_ref::<arrow::array::TimestampMicrosecondArray>()
-            .expect("ts column is a TimestampMicrosecondArray");
-        assert_eq!(ts.value(0), 1705291200000000_i64);
+            .downcast_ref::<arrow::array::TimestampNanosecondArray>()
+            .expect("ts column is a TimestampNanosecondArray");
+        assert_eq!(ts.value(0), 1705291200000000000_i64);
 
         Ok(())
     })
@@ -269,10 +269,10 @@ fn single_bar_batch_schema() {
     assert_eq!(schema.field(5).data_type(), &DataType::Decimal128(38, 8));
     assert_eq!(schema.field(6).name(), "ts");
     match schema.field(6).data_type() {
-        DataType::Timestamp(TimeUnit::Microsecond, tz) => {
+        DataType::Timestamp(TimeUnit::Nanosecond, tz) => {
             assert_eq!(tz.as_deref(), Some("UTC"));
         }
-        other => panic!("expected Timestamp(Microsecond, Some(\"UTC\")), got {other:?}"),
+        other => panic!("expected Timestamp(Nanosecond, Some(\"UTC\")), got {other:?}"),
     }
 
     // Field types agree with the concrete arrays.
@@ -280,7 +280,7 @@ fn single_bar_batch_schema() {
     assert_eq!(batch.column(1).data_type(), &DataType::Decimal128(38, 8));
     assert_eq!(
         batch.column(6).data_type(),
-        &DataType::Timestamp(TimeUnit::Microsecond, Some(Arc::from("UTC")))
+        &DataType::Timestamp(TimeUnit::Nanosecond, Some(Arc::from("UTC")))
     );
 
     // The tick schema marks `price` nullable.

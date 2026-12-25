@@ -174,10 +174,10 @@ def test_store_round_trip(tmp_path) -> None:
     assert [b.ts for b in bars] == sorted(b.ts for b in bars)
     assert all(isinstance(b.open, Decimal) for b in bars)
 
-    # decimal128(38, 10) canonical schema was written
+    # decimal128(38, 8) canonical schema was written
     fpath = store._file_path(iid, "1D", 2024)
     written = pq.read_table(fpath)
-    assert written.column("close").type == pa.decimal128(38, 10)
+    assert written.column("close").type == pa.decimal128(38, 8)
 
     cov = store.coverage(iid, "1D")
     assert cov == [record]

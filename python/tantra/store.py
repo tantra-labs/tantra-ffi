@@ -18,7 +18,7 @@ import logging
 import math
 import os
 from collections.abc import Sequence
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -38,18 +38,23 @@ DATA_DIR_ENV = "TANTRA_DATA_DIR"
 _EPOCH = dt.date(1970, 1, 1)
 _NS_PER_DAY = 86_400 * 1_000_000_000
 
-# Decimal-canonical schema: OHLCV as exact decimal128(38, 10) per the
-# tantra-data lakehouse convention (zero-floats policy). The read path also
-# tolerates legacy float64 columns written by the kernel mirror (every cell is
-# routed through `to_decimal`, so either column type reads as an exact Decimal).
+_DECIMAL_SCALE = 8
+"""Workspace-wide Arrow decimal scale: ``Decimal128(38, 8)`` (gap 0008)."""
+
+# Decimal-canonical schema: OHLCV as exact decimal128(38, 8), the one scale
+# used workspace-wide (zero-floats policy; matches the FFI Arrow bridge). Writes
+# raise ConversionError for a value with more than 8 fractional digits. The read
+# path also tolerates old decimal128(38, 10) files and legacy float64 columns
+# (every cell is routed through `to_decimal`, so any of them reads as an exact
+# Decimal).
 BAR_SCHEMA = pa.schema(
     [
         ("ts", pa.int64()),
-        ("open", pa.decimal128(38, 10)),
-        ("high", pa.decimal128(38, 10)),
-        ("low", pa.decimal128(38, 10)),
-        ("close", pa.decimal128(38, 10)),
-        ("volume", pa.decimal128(38, 10)),
+        ("open", pa.decimal128(38, _DECIMAL_SCALE)),
+        ("high", pa.decimal128(38, _DECIMAL_SCALE)),
+        ("low", pa.decimal128(38, _DECIMAL_SCALE)),
+        ("close", pa.decimal128(38, _DECIMAL_SCALE)),
+        ("volume", pa.decimal128(38, _DECIMAL_SCALE)),
     ]
 )
 
@@ -131,6 +136,19 @@ def _legacy_cell(column: str, value: Any) -> Any:
     return value
 
 
+def _exact_scale8(column: str, value: Decimal) -> Decimal:
+    """Return ``value`` unchanged if exactly representable at scale 8, else raise
+    ``ConversionError`` naming the column (never rounds silently)."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        exp = value.normalize().as_tuple().exponent
+    if isinstance(exp, int) and exp < -_DECIMAL_SCALE:
+        raise ConversionError(
+            f"column {column!r}: value {value} has more than {_DECIMAL_SCALE} fractional digits"
+        )
+    return value
+
+
 class ParquetBarStore:
     """Persistent BarStore backed by Parquet files and a coverage ledger."""
 
@@ -200,7 +218,7 @@ class ParquetBarStore:
         ``[start 00:00 UTC, end 00:00 UTC)`` whatever the machine's local timezone.
 
         OHLCV cells are routed through :func:`tantra.types.to_decimal`, so both
-        the current decimal128(38, 10) schema and legacy float64 columns read
+        the current decimal128(38, 8) schema, old decimal128(38, 10) files and legacy float64 columns read
         back as exact :class:`~decimal.Decimal` values.
         """
         start_year = interval.start.year
@@ -292,11 +310,11 @@ class ParquetBarStore:
             table = pa.Table.from_arrays(
                 [
                     pa.array([existing_bars[t].ts for t in sorted_ts], type=pa.int64()),
-                    pa.array([existing_bars[t].open for t in sorted_ts], type=pa.decimal128(38, 10)),
-                    pa.array([existing_bars[t].high for t in sorted_ts], type=pa.decimal128(38, 10)),
-                    pa.array([existing_bars[t].low for t in sorted_ts], type=pa.decimal128(38, 10)),
-                    pa.array([existing_bars[t].close for t in sorted_ts], type=pa.decimal128(38, 10)),
-                    pa.array([existing_bars[t].volume for t in sorted_ts], type=pa.decimal128(38, 10)),
+                    pa.array([_exact_scale8("open", existing_bars[t].open) for t in sorted_ts], type=pa.decimal128(38, _DECIMAL_SCALE)),
+                    pa.array([_exact_scale8("high", existing_bars[t].high) for t in sorted_ts], type=pa.decimal128(38, _DECIMAL_SCALE)),
+                    pa.array([_exact_scale8("low", existing_bars[t].low) for t in sorted_ts], type=pa.decimal128(38, _DECIMAL_SCALE)),
+                    pa.array([_exact_scale8("close", existing_bars[t].close) for t in sorted_ts], type=pa.decimal128(38, _DECIMAL_SCALE)),
+                    pa.array([_exact_scale8("volume", existing_bars[t].volume) for t in sorted_ts], type=pa.decimal128(38, _DECIMAL_SCALE)),
                 ],
                 schema=BAR_SCHEMA,
             )
