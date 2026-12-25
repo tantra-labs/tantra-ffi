@@ -65,6 +65,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import re
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -118,8 +119,32 @@ Backend = Literal["python", "native"]
 BackendChoice = Literal["auto", "python", "native"]
 """``backend=`` values: the wheel has no native simulator, so ``auto`` is python."""
 
-BACKEND_ENV = "VYAAPAAR_SIM_BACKEND"
+BACKEND_ENV = "TANTRA_SIM_BACKEND"
 """Environment variable giving the default :data:`BackendChoice` (``auto`` when unset)."""
+
+LEGACY_BACKEND_ENV = "VYAAPAAR_SIM_BACKEND"
+"""Deprecated alias of :data:`BACKEND_ENV`, read only when the new name is unset."""
+
+
+def _backend_env_value() -> tuple[str, str | None]:
+    """Return ``(variable name used, raw value)`` for the backend environment variable.
+
+    ``TANTRA_SIM_BACKEND`` wins; ``VYAAPAAR_SIM_BACKEND`` is honoured (with a
+    :class:`DeprecationWarning`) only when the new name is unset.
+    """
+    value = os.environ.get(BACKEND_ENV)
+    if value is not None:
+        return BACKEND_ENV, value
+    legacy = os.environ.get(LEGACY_BACKEND_ENV)
+    if legacy is not None:
+        warnings.warn(
+            f"{LEGACY_BACKEND_ENV} is deprecated; rename it to {BACKEND_ENV}",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return LEGACY_BACKEND_ENV, legacy
+    return BACKEND_ENV, None
+
 
 FillCostFn = Callable[[OrderSide, Decimal, Decimal], Money]
 """``(side, quantity, price) -> cost`` of one fill, never negative, in the port's currency."""
@@ -472,15 +497,17 @@ def resolve_backend(requested: BackendChoice | None = None) -> Backend:
     """The backend a :class:`NextOpenExecution` built now would run on.
 
     ``requested`` (``"auto"``, ``"python"``, ``"native"``) wins over the
-    ``VYAAPAAR_SIM_BACKEND`` environment variable, which wins over the default
+    ``TANTRA_SIM_BACKEND`` environment variable (``VYAAPAAR_SIM_BACKEND`` is a
+    deprecated alias), which wins over the default
     ``"auto"``. The wheel has no compiled ``_tantra`` simulator (ex 0006), so every
     usable choice resolves to ``"python"``; a ``"native"`` request raises
     :class:`NotImplementedError`
     (mirror: ``tantra-examples/docs/gaps/0006-tantra-wheel-kernel-domain-surface.md``).
     """
     if requested is None:
-        raw = os.environ.get(BACKEND_ENV, "").strip().lower() or "auto"
-        origin = f"{BACKEND_ENV}={os.environ.get(BACKEND_ENV)!r}"
+        env_name, env_value = _backend_env_value()
+        raw = (env_value or "").strip().lower() or "auto"
+        origin = f"{env_name}={env_value!r}"
     else:
         raw, origin = str(requested).strip().lower(), f"backend={requested!r}"
     if raw not in ("auto", "python", "native"):

@@ -50,7 +50,6 @@ exact ``decimal.Decimal`` values.
 from __future__ import annotations
 
 import dataclasses
-import os
 from collections.abc import Iterator, Mapping, MutableMapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -59,10 +58,10 @@ from typing import Any, NamedTuple
 
 from tantra import _tantra
 from tantra.backtest.simulated import (
-    BACKEND_ENV,
     Backend,
     BackendChoice,
     FillCostFn,
+    _backend_env_value,
     zero_costs,
 )
 from tantra.execution import (
@@ -788,12 +787,13 @@ def resolve_l2_backend(requested: BackendChoice | None = None) -> Backend:
     """The backend an :class:`L2Execution` built now would run on.
 
     ``requested`` (``"auto"``, ``"python"``, ``"native"``) wins over the
-    ``VYAAPAAR_SIM_BACKEND`` environment variable. ``"native"`` resolves to the
+    ``TANTRA_SIM_BACKEND`` environment variable (``VYAAPAAR_SIM_BACKEND`` is a
+    deprecated alias). ``"native"`` resolves to the
     compiled paper-exchange engine (plan 0003); every other usable choice
     resolves to ``"python"`` (the top-of-book reference).
     """
     if requested is None:
-        raw = os.environ.get(BACKEND_ENV, "").strip().lower() or "auto"
+        raw = (_backend_env_value()[1] or "").strip().lower() or "auto"
     else:
         raw = str(requested).strip().lower()
     if raw not in ("auto", "python", "native"):
