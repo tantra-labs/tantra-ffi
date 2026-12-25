@@ -59,7 +59,10 @@ class PortfolioStrategy(TargetWeightStrategy):
         name: str | None = None,
         history_len: int = 64,
     ) -> None:
-        alloc = to_decimal(allocation)
+        try:
+            alloc = to_decimal(allocation)
+        except ValueError as exc:  # ConversionError: float, NaN/Infinity, malformed
+            raise ValueError(f"allocation must be a finite Decimal in (0, 1]: {exc}") from exc
         if not (alloc.is_finite() and Decimal(0) < alloc <= Decimal(1)):
             raise ValueError(f"allocation must be in (0, 1], got {allocation}")
         if history_len < 1:

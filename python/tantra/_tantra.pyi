@@ -8,8 +8,14 @@ __version__: str
 SCHEMA_VERSION: int
 API_VERSION: str
 
-class RiskRefused(Exception): ...
-class ConversionError(Exception): ...
+class TantraError(Exception): ...
+
+class RiskRefused(TantraError):
+    rule: str
+    code: str
+    context: dict[str, Any]
+
+class ConversionError(TantraError, ValueError): ...
 
 class Price:
     def __init__(self, value: Decimal | str) -> None: ...

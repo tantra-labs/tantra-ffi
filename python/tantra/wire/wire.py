@@ -363,14 +363,19 @@ class OrderIntent(_Command):
 
     @model_validator(mode="after")
     def _check_invariants(self) -> OrderIntent:
+        # The wire carries f64 (serde contract); convert to Decimal explicitly
+        # here, since `to_decimal` rejects floats (gap 0011).
+        def _d(v: float | None) -> Decimal | None:
+            return None if v is None else Decimal(repr(v))
+
         _order.validate_intent(
             self.side,
-            self.quantity,
+            Decimal(repr(self.quantity)),
             self.order_type,
-            self.price,
-            self.trigger_price,
-            self.trail_amount,
-            self.trail_percent,
+            _d(self.price),
+            _d(self.trigger_price),
+            _d(self.trail_amount),
+            _d(self.trail_percent),
         )
         return self
 

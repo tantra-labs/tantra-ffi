@@ -13,7 +13,7 @@ from tantra import _tantra
 from tantra.risk import (
     OrderRejected,
     RiskRefusal,
-    RiskRefused,
+    RiskRefusalRecord,
     RiskRefusedError,
     _native_attr,
     check_order,
@@ -45,7 +45,7 @@ def test_refusal_dataclasses_constructible() -> None:
     assert refusal.code == "code"
     assert refusal.rule == "rule"
     assert refusal.context == {"k": "v"}
-    refused = RiskRefused("order-1", 123, "code", "rule", {})
+    refused = RiskRefusalRecord("order-1", 123, "code", "rule", {})
     assert refused.order_id == "order-1"
     assert refused.ts == 123
     rejected = OrderRejected("order-1", 123, "ErrorCode::RiskRefused")

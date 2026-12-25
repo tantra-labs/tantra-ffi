@@ -20,6 +20,7 @@ import dataclasses
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal
 from enum import Enum
 from typing import Any
 
@@ -335,6 +336,7 @@ def guard_llm_decision(
     effective = (
         None
         if decision.decision is DecisionKind.VETO
-        else dataclasses.replace(original_intent, quantity=decision.decided_quantity)
+        # LLM output is a validated-finite float; explicit conversion (gap 0011).
+        else dataclasses.replace(original_intent, quantity=Decimal(repr(decision.decided_quantity)))
     )
     return GuardedDecision(decision, effective, False, False, tuple(reasons))

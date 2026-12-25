@@ -146,6 +146,9 @@ from ._tantra import (
     RunSummary as RunSummary,
 )
 from ._tantra import (
+    TantraError as TantraError,
+)
+from ._tantra import (
     StrategyRunner as StrategyRunner,
 )
 from ._tantra import (

@@ -109,11 +109,6 @@ from tantra import _tantra
 _ZERO = Decimal(0)
 
 
-def _to_dec(value: Decimal | int | str) -> Decimal:
-    """Coerce a numeric operand to an exact ``Decimal`` (wheel ``to_decimal`` semantics)."""
-    return value if isinstance(value, Decimal) else Decimal(str(value))
-
-
 def _s(value: Decimal) -> str:
     return format(value, "f")
 
@@ -150,7 +145,7 @@ def bs_price(
     model: str = "bs",
 ) -> Decimal:
     """Theoretical price for a European option (Black-Scholes or Black-76)."""
-    spot, strike, tau, iv, r, q = (_to_dec(v) for v in (spot, strike, tau, iv, r, q))
+    spot, strike, tau, iv, r, q = (to_decimal(v) for v in (spot, strike, tau, iv, r, q))
     if tau <= 0 or iv <= 0:
         return _intrinsic(kind, spot, strike)
     return Decimal(
@@ -171,7 +166,7 @@ def bs_greeks(
     model: str = "bs",
 ) -> Greeks:
     """Analytical Greeks (theta per day, vega and rho per 1%)."""
-    spot, strike, tau, iv, r, q = (_to_dec(v) for v in (spot, strike, tau, iv, r, q))
+    spot, strike, tau, iv, r, q = (to_decimal(v) for v in (spot, strike, tau, iv, r, q))
     if tau <= 0 or iv <= 0:
         price = _intrinsic(kind, spot, strike)
         delta = Decimal(1) if (kind == OptionKind.CALL and spot >= strike) else _ZERO
@@ -211,7 +206,7 @@ def implied_volatility(
     (the Rust solver owns its tolerances).
     """
     price, spot, strike, tau, r, q = (
-        _to_dec(v) for v in (price, spot, strike, tau, r, q)
+        to_decimal(v) for v in (price, spot, strike, tau, r, q)
     )
     if tau <= 0 or price <= 0:
         return None

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 from tantra.ai.ask import AskResult, translate_query
 from tantra.ai.decision import (
@@ -17,8 +19,8 @@ from tantra.instrument import InstrumentId
 from tantra.order import OrderIntent
 
 SYM = InstrumentId("NIFTY", "NSE")
-BUY = OrderIntent.market_buy(SYM, 100.0)
-STOP_SELL = OrderIntent.stop_sell(SYM, 100.0, 95.0)
+BUY = OrderIntent.market_buy(SYM, Decimal(100))
+STOP_SELL = OrderIntent.stop_sell(SYM, Decimal(100), Decimal(95))
 
 
 def _raw(**kw: object) -> dict[str, object]:

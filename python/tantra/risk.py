@@ -9,7 +9,7 @@ kill switches). The compiled :class:`RiskEngine` ships in the wheel (gap
 the pure-Python rules below.
 
 * :class:`RiskEngine`: the native gate. ``check_order(order, ts_iso=None)``
-  raises :class:`RiskRefusedError` (machine-readable code on ``.rule``). One
+  raises :class:`RiskRefused` (machine-readable code on ``.rule``). One
   engine per process (root ADR 0008); the caller registers algos explicitly.
 * :func:`check_order`: ``check_order(engine, order, now)``; never registers an
   algo on its own.
@@ -25,8 +25,10 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import tantra
-from tantra._tantra import RiskEngine, RiskLimits
-from tantra._tantra import RiskRefused as RiskRefusedError
+from tantra._tantra import RiskEngine, RiskLimits, RiskRefused
+
+RiskRefusedError = RiskRefused
+"""Alias of the native :class:`RiskRefused` exception (kept for compatibility)."""
 
 if TYPE_CHECKING:
     Command: Any
@@ -41,6 +43,7 @@ __all__ = [
     "RiskEngine",
     "RiskLimits",
     "RiskRefusal",
+    "RiskRefusalRecord",
     "RiskRefused",
     "RiskRefusedError",
     "RiskStage",
@@ -106,7 +109,7 @@ def limits_from_config(config: Mapping[str, Any]) -> RiskLimits:
 def check_order(engine: RiskEngine, order: Any, now: str | None = None) -> None:
     """Check one order against ``engine``.
 
-    Raises :class:`RiskRefusedError` (rule code on ``.rule``) when the gate
+    Raises :class:`RiskRefused` (rule code on ``.rule``) when the gate
     refuses. The caller owns the engine (one per process, root ADR 0008) and
     registers algos explicitly; this never registers one, and Python never
     falls back to float rules.
@@ -118,7 +121,7 @@ def check_order(engine: RiskEngine, order: Any, now: str | None = None) -> None:
 class RiskRefusal:
     """A refused order, in the audit-record shape the runner writes.
 
-    The live refusal raised by the gate is ``RiskRefusalError``; this record is
+    The live refusal raised by the gate is ``RiskRefused``; this record is
     what the audit trail keeps.
     """
 
@@ -174,7 +177,7 @@ def check_state(
 
 
 @dataclass(frozen=True, slots=True)
-class RiskRefused:
+class RiskRefusalRecord:
     """Audit record: the risk gate refused ``order_id`` at ``ts`` (ns). Always followed by
     the :class:`OrderRejected` for the same order (``AuditKind::RiskRefused``)."""
 

@@ -45,8 +45,49 @@ use pyo3::types::PyModule;
 
 // Custom exceptions (raised across the FFI boundary). Registered on the module
 // inside `init_module` below.
-create_exception!(_tantra, RiskRefused, PyException);
-create_exception!(_tantra, ConversionError, PyException);
+//
+// Hierarchy (gap 0007): `TantraError(Exception)` is the single base;
+// `RiskRefused(TantraError)`; `ConversionError(TantraError, ValueError)`.
+create_exception!(_tantra, TantraError, PyException);
+create_exception!(_tantra, RiskRefused, TantraError);
+
+static CONVERSION_ERROR: pyo3::sync::PyOnceLock<Py<pyo3::types::PyType>> =
+    pyo3::sync::PyOnceLock::new();
+
+/// `ConversionError(TantraError, ValueError)`. `create_exception!` accepts a
+/// single base, so the class is built once with `type(name, bases, dict)`.
+pub struct ConversionError;
+
+impl ConversionError {
+    /// The Python class object (created on first use).
+    pub fn type_object(py: Python<'_>) -> PyResult<Bound<'_, pyo3::types::PyType>> {
+        CONVERSION_ERROR
+            .get_or_try_init(py, || -> PyResult<Py<pyo3::types::PyType>> {
+                let bases = (
+                    py.get_type::<TantraError>(),
+                    py.get_type::<pyo3::exceptions::PyValueError>(),
+                );
+                let ns = pyo3::types::PyDict::new(py);
+                ns.set_item("__module__", "tantra._tantra")?;
+                let cls =
+                    py.get_type::<pyo3::types::PyType>()
+                        .call1(("ConversionError", bases, ns))?;
+                Ok(cls.cast_into::<pyo3::types::PyType>()?.unbind())
+            })
+            .map(|t| t.bind(py).clone())
+    }
+
+    /// Build a `ConversionError` carrying `args` (mirrors `create_exception!`).
+    pub fn new_err<A>(args: A) -> PyErr
+    where
+        A: pyo3::PyErrArguments + Send + Sync + 'static,
+    {
+        Python::attach(|py| match Self::type_object(py) {
+            Ok(t) => PyErr::from_type(t, args),
+            Err(e) => e,
+        })
+    }
+}
 
 /// Register every class and function onto a Python module.
 ///
@@ -56,8 +97,9 @@ pub fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("SCHEMA_VERSION", tantra_core::SCHEMA_VERSION)?;
     m.add("API_VERSION", tantra_core::API_VERSION)?;
+    m.add("TantraError", m.py().get_type::<TantraError>())?;
     m.add("RiskRefused", m.py().get_type::<RiskRefused>())?;
-    m.add("ConversionError", m.py().get_type::<ConversionError>())?;
+    m.add("ConversionError", ConversionError::type_object(m.py())?)?;
 
     types::init(m)?;
     market::init(m)?;

@@ -15,8 +15,10 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import math
 import os
 from collections.abc import Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +28,7 @@ import pyarrow.parquet as pq
 from tantra.bar import Bar
 from tantra.coverage import CoverageRecord, CoverageStatus, DateInterval
 from tantra.instrument import InstrumentId
-from tantra.types import to_decimal
+from tantra.types import ConversionError, to_decimal
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +119,16 @@ def find_data_root(start_path: Path | None = None) -> Path:
 def _utc_midnight_ns(day: dt.date) -> int:
     """Unix nanoseconds of ``day`` 00:00 UTC (exact integer arithmetic, no local timezone)."""
     return (day - _EPOCH).days * _NS_PER_DAY
+
+
+def _legacy_cell(column: str, value: Any) -> Any:
+    """Legacy float64 parquet read (gap 0011): finite float -> ``Decimal(repr(x))``;
+    NaN/inf raises ``ConversionError`` naming the column."""
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ConversionError(f"non-finite value in legacy float64 column {column!r}")
+        return Decimal(repr(value))
+    return value
 
 
 class ParquetBarStore:
@@ -221,11 +233,11 @@ class ParquetBarStore:
                         bars_by_ts[ts] = Bar(
                             instrument_id=instrument,
                             ts=ts,
-                            open=to_decimal(op),
-                            high=to_decimal(hi),
-                            low=to_decimal(lo),
-                            close=to_decimal(cl),
-                            volume=to_decimal(vo),
+                            open=to_decimal(_legacy_cell("open", op)),
+                            high=to_decimal(_legacy_cell("high", hi)),
+                            low=to_decimal(_legacy_cell("low", lo)),
+                            close=to_decimal(_legacy_cell("close", cl)),
+                            volume=to_decimal(_legacy_cell("volume", vo)),
                         )
             except (OSError, pa.ArrowException) as exc:
                 logger.error("Error reading %s: %s", fpath, exc)
@@ -264,11 +276,11 @@ class ParquetBarStore:
                         existing_bars[ts] = Bar(
                             instrument_id=inst,
                             ts=ts,
-                            open=to_decimal(op),
-                            high=to_decimal(hi),
-                            low=to_decimal(lo),
-                            close=to_decimal(cl),
-                            volume=to_decimal(vo),
+                            open=to_decimal(_legacy_cell("open", op)),
+                            high=to_decimal(_legacy_cell("high", hi)),
+                            low=to_decimal(_legacy_cell("low", lo)),
+                            close=to_decimal(_legacy_cell("close", cl)),
+                            volume=to_decimal(_legacy_cell("volume", vo)),
                         )
                 except (OSError, pa.ArrowException) as exc:
                     logger.warning("Could not read existing parquet %s: %s", fpath, exc)
