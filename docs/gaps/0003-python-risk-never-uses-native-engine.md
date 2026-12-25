@@ -33,5 +33,5 @@ Callers that probe for the native engine fall back to the pure-Python reduce-onl
 ## Related
 
 - root gap 0013 (pre-trade risk gate not single, shared or fail-closed).
-- [0006](0006-python-fallback-parity-vectors.md), [0007](0007-typed-python-exceptions.md), [0004](0004-stub-and-codegen-drift-gate.md).
+- [0006](0006-python-fallback-parity-vectors.md), [0007](README.md#closed-gaps) (closed), [0004](0004-stub-and-codegen-drift-gate.md).
 - Extends root plan 0019 duplicate-model list (risk.py).
