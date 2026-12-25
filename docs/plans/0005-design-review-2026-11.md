@@ -20,7 +20,7 @@ Non-goals: the cross-repo model unification (Product/Position enums, root gap 00
 | [0005](../gaps/0005-wheel-release-matrix.md) | Linux-only abi3 wheel, no release pipeline | deployment | high |
 | [0006](../gaps/0006-python-fallback-parity-vectors.md) | Pure-Python copies of Rust logic without parity vectors | duplication | high |
 | [0007](../gaps/README.md#closed-gaps) | Stringly-typed refusals, flat exception hierarchy | design-flaw | medium |
-| [0008](../gaps/0008-arrow-decimal-rescale.md) | Arrow decimal export truncates; micros-only timestamps | design-flaw | medium |
+| [0008](../gaps/README.md#closed-gaps) | Arrow decimal export truncates; micros-only timestamps | design-flaw | medium |
 | ~~0009~~ (closed `3b4511b`) | `StrategyRunner` placeholder checksum, no deadline | design-flaw | medium |
 | [0010](../gaps/0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow/re-entrancy under `py.detach` | design-flaw | medium |
 | [0011](../gaps/README.md#closed-gaps) | Decimal extraction duck-types and accepts floats | design-flaw | medium |
@@ -54,7 +54,7 @@ Plan-only items (no standalone gap doc):
 ### Phase A — Quick, low-risk fixes
 1. [0007](../gaps/README.md#closed-gaps) — `TantraError` base, `RiskRefused.rule/.code`, rename audit dataclass.
 2. [0011](../gaps/README.md#closed-gaps) — reject float/bool, handle exponent notation; share one Python `to_decimal`.
-3. [0008](../gaps/0008-arrow-decimal-rescale.md) — checked rescale, ns timestamp column, align store scale.
+3. [0008](../gaps/README.md#closed-gaps) — checked rescale, ns timestamp column, align store scale.
 4. R2 — rename `VYAAPAAR_SIM_BACKEND` to `TANTRA_SIM_BACKEND` (old name accepted with a deprecation warning), drop cwd discovery outside CLI paths.
 5. R4 — add `tantra.time` (`to_utc`, `ts_ns_to_dt`, `dt_to_ns`) rejecting naive datetimes without explicit `assume_tz=`; replace the `""` sentinel with `Option<&str>`.
 
