@@ -43,7 +43,10 @@ fn position_apply_fill(
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let qty = Quantity::try_new(dec(quantity, "quantity")?).map_err(|_| bad("quantity"))?;
     let entry = Price::try_new(dec(avg_price, "avg_price")?).map_err(|_| bad("avg_price"))?;
-    let held = HeldPosition::new(inst.clone(), side_of(side)?, qty, entry);
+    // The injected timestamp and its date: the returned tuple carries no date,
+    // so neither changes the result (ledger gap 0020: no default entry date).
+    let at = DateTime::<Utc>::UNIX_EPOCH;
+    let held = HeldPosition::new(inst.clone(), side_of(side)?, qty, entry, at.date_naive());
     let mut acct = AccountState::new(Currency::Inr, vec![held]);
     let order_side = match side_of(fill_side)? {
         PositionSide::Long => OrderSide::Buy,
@@ -52,7 +55,7 @@ fn position_apply_fill(
     let fq = Quantity::try_new(dec(fill_qty, "fill_qty")?).map_err(|_| bad("fill_qty"))?;
     let fp = Price::try_new(dec(fill_px, "fill_px")?).map_err(|_| bad("fill_px"))?;
     let pnl = acct
-        .apply_position_fill(&inst, order_side, fq, fp, DateTime::<Utc>::UNIX_EPOCH)
+        .apply_position_fill(&inst, order_side, fq, fp, at)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let p = &acct.positions[0];
     let side_out = match p.side {
