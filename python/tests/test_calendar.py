@@ -1,8 +1,19 @@
 """Tests for the wheel `tantra.calendar` (T13 IST trading calendar surface)."""
 
 import datetime as dt
+import json
+from pathlib import Path
+from typing import Any
 
 from tantra.calendar import IST, NseCalendar, SessionWindow, ist_midnight_ns
+
+_IST_TRADING_DAY = (
+    Path(__file__).resolve().parents[3]
+    / "tantra-core"
+    / "tests"
+    / "golden"
+    / "ist_trading_day.json"
+)
 
 
 def test_ist_midnight_ns() -> None:
@@ -101,3 +112,14 @@ def test_session_window_default_contains() -> None:
     assert win.contains(dt.time(9, 15))
     assert not win.contains(dt.time(15, 30))
     assert win.contains(dt.time(12, 0))
+
+
+def test_ist_trading_day_matches_core_golden_vectors() -> None:
+    """Shared vectors owned by tantra-core (gap 0007): the IST day of an instant."""
+    data: dict[str, Any] = json.loads(_IST_TRADING_DAY.read_text())
+    cases = list(data["cases"])
+    assert cases
+    for case in cases:
+        instant = dt.datetime.fromisoformat(case["instant"].replace("Z", "+00:00"))
+        expected = dt.date.fromisoformat(case["ist_date"])
+        assert instant.astimezone(IST).date() == expected, case["label"]
