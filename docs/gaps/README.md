@@ -14,14 +14,14 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | [0004](0004-stub-and-codegen-drift-gate.md) | Hand-written stub codegen and no drift gate for generated artifacts | high design-flaw | open, narrowed (native facade done `fac0343`; bind remaining risk types) — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0005](0005-wheel-release-matrix.md) | Linux-only abi3 wheel, no release pipeline, no version sync | high deployment | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0006](0006-python-fallback-parity-vectors.md) | Pure-Python copies of Rust domain logic without parity vectors | high duplication | open, narrowed (risk parity incl. order-rate/OTR done; freeze case blocked on InstrumentId map-key serde; `fac0343`; other modules remain) — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0008](0008-arrow-decimal-rescale.md) | Arrow decimal export truncates silently; micros-only timestamps | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
 | [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0015](0015-paper-session-negative-zero-position.md) | `PaperSession.positions()` returns `Decimal('-0')` after a flat round trip | low design-flaw | open |
 
 ## Closed Gaps
 
 | # | Title | Closed In |
 |---|-------|-----------|
+| 0008 | Arrow decimal rescale truncates; micros timestamps; two store scales | 2026-12-25 (root plan 0027 step 22), `dc52109`: exact scale-8 conversion or an error; `Timestamp(Nanosecond, UTC)` on all exports; store writes `decimal128(38, 8)` and reads 10/8/float64 |
+| 0015 | Paper session returned `Decimal('-0')` for a flat position | 2026-12-25 (root plan 0027 step 22), `dc52109`: zero reaches Python as positive zero. The `tantra-examples` `06_paper_trading.py` normalisation can go once examples install this wheel (root plan 0027 step 26) |
 | 0007 | Stringly-typed risk refusals and flat exception hierarchy | 2026-12-25 (root plan 0027 step 22), `9758679`: `TantraError` base, `RiskRefused` with `.rule/.code/.context`, `ConversionError` is a `ValueError`; audit record renamed `RiskRefusalRecord` |
 | 0011 | Decimal extraction duck-types and accepts floats | 2026-12-25 (root plan 0027 step 22), `9758679`: Rust and Python refuse float, bool, NaN/Inf, scale > 28, magnitude >= 2^96; exponent notation accepted; legacy float boundaries convert explicitly |
 | 0016 | No parity vector for core Decimal wire scale; cash-flow optimizer unbound | Closed 2026-12-21 (`c2d2f99`): `test_decimal_wire_parity.py`; `multi_period_cashflow_optimize` bound, stubbed and tested in `test_dossier_and_cashflow.py`. |
