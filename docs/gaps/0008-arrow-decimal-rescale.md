@@ -26,4 +26,4 @@ A quantity with nine or more fractional digits is truncated without any error, v
 ## Related
 
 - root gap 0018 (lakehouse manifest/ref contract and byte-compat fixtures); `tantra-core/docs/gaps/0010-decimal-wire-scale-pinning.md` (decimal wire scale pinning).
-- [0011](0011-decimal-extraction-strictness.md).
+- [0011](README.md#closed-gaps) (closed).
