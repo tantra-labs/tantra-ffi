@@ -1679,6 +1679,7 @@ class StrategyLoopRequest(TypedDict, total=False):
     asset_class: StudyAssetClass
     atr_period: int | None
     capital: str | None
+    enable_plus_two_breakouts: bool | None
     end_date: str
     entry_trigger_mode: LoopEntryTriggerMode
     expiry_horizon: LoopExpiryHorizon
@@ -1688,6 +1689,7 @@ class StrategyLoopRequest(TypedDict, total=False):
     instrument_id: str
     lot_size: str | None
     max_chart_bars: int | None
+    min_opposing_rr: str | None
     partial_r: str | None
     roll_basis_mode: RollBasisMode
     runner_r: str | None
@@ -1702,6 +1704,8 @@ class StrategyLoopRequest(TypedDict, total=False):
     tick_size: str | None
     time_stop_bars: int | None
     timeframe: LoopTimeframe
+    trend_adx_min: str | None
+    use_option_chain: bool
 
 
 class StrategyLoopResponse(TypedDict, total=False):
