@@ -49,7 +49,7 @@ fn main() -> ExitCode {
 
     match cli.print {
         Some(PrintTarget::Schema) => {
-            println!("{}", pretty_json(&domain_schema()));
+            print!("{}", pretty_json(&domain_schema()));
             ExitCode::SUCCESS
         }
         Some(PrintTarget::Pyi) => {

@@ -18,181 +18,21 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use tantra_core as core;
-use tantra_research as research;
 
 /// Schema version of the generated JSON Schema document, mirroring the wire
 /// contract version owned by `tantra_core`.
 pub const SCHEMA_VERSION: u32 = core::SCHEMA_VERSION;
 
-/// JSON Schema dialect the generated schema document conforms to.
-const JSON_SCHEMA_DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
-
-/// Build the `definitions` map for the domain schema: one entry per canonical
-/// `tantra-core` wire type, keyed by its Rust type name.
-fn definitions() -> Value {
-    let mut defs = Map::new();
-    defs.insert(
-        "OrderRequest".to_owned(),
-        schema_for_type::<core::OrderRequest>(),
-    );
-    defs.insert("OrderAck".to_owned(), schema_for_type::<core::OrderAck>());
-    defs.insert(
-        "FillReport".to_owned(),
-        schema_for_type::<core::FillReport>(),
-    );
-    defs.insert(
-        "OrderEvent".to_owned(),
-        schema_for_type::<core::OrderEvent>(),
-    );
-    defs.insert(
-        "CancelRequest".to_owned(),
-        schema_for_type::<core::CancelRequest>(),
-    );
-    defs.insert(
-        "ModifyRequest".to_owned(),
-        schema_for_type::<core::ModifyRequest>(),
-    );
-    defs.insert(
-        "FeeBreakdown".to_owned(),
-        schema_for_type::<core::FeeBreakdown>(),
-    );
-    defs.insert("Bar".to_owned(), schema_for_type::<core::Bar>());
-    defs.insert("Tick".to_owned(), schema_for_type::<core::Tick>());
-    defs.insert(
-        "DepthLevel".to_owned(),
-        schema_for_type::<core::DepthLevel>(),
-    );
-    defs.insert("Decision".to_owned(), schema_for_type::<core::Decision>());
-    defs.insert("PriceBand".to_owned(), schema_for_type::<core::PriceBand>());
-    defs.insert(
-        "Instrument".to_owned(),
-        schema_for_type::<core::Instrument>(),
-    );
-    defs.insert(
-        "InstrumentId".to_owned(),
-        schema_for_type::<core::InstrumentId>(),
-    );
-    defs.insert("Price".to_owned(), schema_for_type::<core::Price>());
-    defs.insert("Quantity".to_owned(), schema_for_type::<core::Quantity>());
-    defs.insert("Money".to_owned(), schema_for_type::<core::Money>());
-    defs.insert(
-        "PositionSizingRequest".to_owned(),
-        schema_for_type::<core::PositionSizingRequest>(),
-    );
-    defs.insert(
-        "PositionSizingResult".to_owned(),
-        schema_for_type::<core::PositionSizingResult>(),
-    );
-    defs.insert(
-        "PortfolioSnapshot".to_owned(),
-        schema_for_type::<core::PortfolioSnapshot>(),
-    );
-    defs.insert(
-        "DomainEvent".to_owned(),
-        schema_for_type::<core::DomainEvent>(),
-    );
-    defs.insert("Sector".to_owned(), schema_for_type::<core::Sector>());
-    defs.insert("Industry".to_owned(), schema_for_type::<core::Industry>());
-    defs.insert("IndexId".to_owned(), schema_for_type::<core::IndexId>());
-    defs.insert(
-        "MarketCapBucket".to_owned(),
-        schema_for_type::<core::MarketCapBucket>(),
-    );
-    defs.insert(
-        "ClassificationFilter".to_owned(),
-        schema_for_type::<research::ClassificationFilter>(),
-    );
-    defs.insert(
-        "RelativeTo".to_owned(),
-        schema_for_type::<research::RelativeTo>(),
-    );
-    defs.insert(
-        "RelativeStat".to_owned(),
-        schema_for_type::<research::RelativeStat>(),
-    );
-    defs.insert(
-        "ScreenerScanRequest".to_owned(),
-        schema_for_type::<research::ScreenerScanRequest>(),
-    );
-    defs.insert(
-        "ScreenerScanResponse".to_owned(),
-        schema_for_type::<research::ScreenerScanResponse>(),
-    );
-    defs.insert(
-        "ScreenerFilterGroup".to_owned(),
-        schema_for_type::<research::ScreenerFilterGroup>(),
-    );
-    defs.insert(
-        "ScreenerFilterPredicate".to_owned(),
-        schema_for_type::<research::ScreenerFilterPredicate>(),
-    );
-    defs.insert(
-        "MetricDefinition".to_owned(),
-        schema_for_type::<research::MetricDefinition>(),
-    );
-    // v12 verifiable-research contracts (plan 0006 / gap 0012, root plan 0024).
-    defs.insert(
-        "ResearchDossier".to_owned(),
-        schema_for_type::<research::ResearchDossier>(),
-    );
-    defs.insert(
-        "VerificationReceipt".to_owned(),
-        schema_for_type::<research::VerificationReceipt>(),
-    );
-    defs.insert(
-        "PortfolioImpactDelta".to_owned(),
-        schema_for_type::<research::PortfolioImpactDelta>(),
-    );
-    defs.insert(
-        "PayoffCurveSpec".to_owned(),
-        schema_for_type::<research::PayoffCurveSpec>(),
-    );
-    defs.insert(
-        "CandidateTradeSpec".to_owned(),
-        schema_for_type::<research::CandidateTradeSpec>(),
-    );
-    defs.insert(
-        "CashFlowProjectionSummary".to_owned(),
-        schema_for_type::<research::CashFlowProjectionSummary>(),
-    );
-    defs.insert(
-        "CashFlowSchedule".to_owned(),
-        schema_for_type::<core::CashFlowSchedule>(),
-    );
-    defs.insert(
-        "CashFlowEvent".to_owned(),
-        schema_for_type::<core::CashFlowEvent>(),
-    );
-    defs.insert(
-        "OptionsCapitalCheck".to_owned(),
-        schema_for_type::<core::OptionsCapitalCheck>(),
-    );
-    defs.insert(
-        "FeeEstimateRequest".to_owned(),
-        schema_for_type::<core::FeeEstimateRequest>(),
-    );
-    Value::Object(defs)
-}
-
-/// Serialize the schemars root schema of `T` to a `serde_json::Value`.
-///
-/// Serializing a `RootSchema` cannot fail, so the `unwrap` is infallible.
-fn schema_for_type<T: schemars::JsonSchema>() -> Value {
-    serde_json::to_value(schemars::schema_for!(T)).expect("serializing a RootSchema cannot fail")
-}
-
 /// Combined JSON Schema document for the `tantra-core` wire contract.
+///
+/// Delegates directly to [`tantra_core::schema::domain_schema`] so
+/// `tantra-ffi/schema/domain_schema.json` cannot drift from
+/// `tantra-core/schema/domain/domain_schema.json`.
 pub fn domain_schema() -> Value {
-    json!({
-        "$schema": JSON_SCHEMA_DRAFT,
-        "title": "tantra-core wire schema",
-        "description": "Generated deterministically by tantra-ffi-codegen; do not edit by hand.",
-        "version": core::SCHEMA_VERSION as u64,
-        "definitions": definitions(),
-    })
+    core::schema::domain_schema()
 }
 
 /// Python type stubs for the `tantra._tantra` extension module.

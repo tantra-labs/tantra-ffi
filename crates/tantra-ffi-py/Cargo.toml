@@ -17,11 +17,9 @@ tantra-risk = { workspace = true }
 tantra-ledger = { workspace = true }
 tantra-market-compute = { workspace = true }
 tantra-exec-paper = { workspace = true }
-tantra-runtime-server = { workspace = true }
+tantra-runtime-engine = { workspace = true }
+tantra-runtime-api = { workspace = true }
 tokio = { workspace = true }
-axum = { workspace = true }
-tower = { workspace = true }
-http = { workspace = true }
 pyo3 = { workspace = true }
 arrow = { workspace = true }
 rust_decimal = { workspace = true }

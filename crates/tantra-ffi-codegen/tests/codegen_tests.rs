@@ -13,11 +13,8 @@ use tantra_ffi_codegen::{SCHEMA_VERSION, domain_schema, pyi_stubs, write_all};
 fn domain_schema_has_definitions() {
     let schema = domain_schema();
     let obj = schema.as_object().expect("domain_schema must be an object");
-    assert_eq!(
-        obj["$schema"],
-        "https://json-schema.org/draft/2020-12/schema"
-    );
-    assert_eq!(obj["version"], SCHEMA_VERSION);
+    assert_eq!(obj["$schema"], "http://json-schema.org/draft-07/schema#");
+    assert_eq!(obj["schema_version"], SCHEMA_VERSION);
 
     let definitions = obj["definitions"]
         .as_object()
@@ -28,20 +25,10 @@ fn domain_schema_has_definitions() {
         "Tick",
         "Decision",
         "FillReport",
-        "Price",
-        "Quantity",
-        "Sector",
-        "Industry",
-        "IndexId",
+        "Money",
+        "Instrument",
+        "InstrumentId",
         "MarketCapBucket",
-        "ClassificationFilter",
-        "RelativeTo",
-        "RelativeStat",
-        "ScreenerScanRequest",
-        "ScreenerScanResponse",
-        "ScreenerFilterGroup",
-        "ScreenerFilterPredicate",
-        "MetricDefinition",
     ] {
         assert!(
             definitions.contains_key(key),
@@ -50,7 +37,7 @@ fn domain_schema_has_definitions() {
     }
 }
 
-/// Plan 0006 / gap 0012: the v12 research contracts ship in the wheel schema.
+/// Plan 0006 / gap 0012: the v12 research contracts ship in core + research schemas.
 #[test]
 fn domain_schema_has_v12_research_contracts() {
     let schema = domain_schema();
@@ -58,12 +45,6 @@ fn domain_schema_has_v12_research_contracts() {
         .as_object()
         .expect("definitions must be an object");
     for key in [
-        "ResearchDossier",
-        "VerificationReceipt",
-        "PortfolioImpactDelta",
-        "PayoffCurveSpec",
-        "CandidateTradeSpec",
-        "CashFlowProjectionSummary",
         "CashFlowSchedule",
         "CashFlowEvent",
         "OptionsCapitalCheck",
@@ -74,6 +55,44 @@ fn domain_schema_has_v12_research_contracts() {
             "definitions is missing {key}"
         );
     }
+
+    let research = tantra_research::schema::research_schema();
+    let research_defs = research["definitions"]
+        .as_object()
+        .expect("research definitions must be an object");
+    for key in [
+        "ClassificationFilter",
+        "RelativeTo",
+        "RelativeStat",
+        "ScreenerScanRequest",
+        "ScreenerScanResponse",
+        "ScreenerFilterGroup",
+        "ScreenerFilterPredicate",
+        "MetricDefinition",
+        "ResearchDossier",
+        "VerificationReceipt",
+        "PortfolioImpactDelta",
+        "PayoffCurveSpec",
+        "CandidateTradeSpec",
+        "CashFlowProjectionSummary",
+    ] {
+        assert!(
+            research_defs.contains_key(key),
+            "research definitions is missing {key}"
+        );
+    }
+}
+
+#[test]
+fn committed_domain_schema_matches_generator() {
+    let mut expected =
+        serde_json::to_string_pretty(&domain_schema()).expect("domain_schema must serialize");
+    expected.push('\n');
+    let committed = include_str!("../../../schema/domain_schema.json");
+    assert_eq!(
+        committed, expected,
+        "tantra-ffi/schema/domain_schema.json drifted from tantra_core::schema::domain_schema(); run `make -C tantra-ffi codegen`"
+    );
 }
 
 #[test]
