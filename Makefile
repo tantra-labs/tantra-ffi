@@ -53,12 +53,12 @@ bootstrap-python:
 	@echo "PYO3_PYTHON defaults to the value in .cargo/config.toml."
 	@echo "Override with PYO3_PYTHON=/path/to/python3 to build against another CPython."
 
-# Regenerate schema/ (domain_schema.json, openapi.json) and the
-# python/tantra/_tantra.pyi type stubs from tantra-core wire types.
+# Regenerate schema/domain_schema.json and the python/tantra/_tantra.pyi
+# type stubs from tantra-core wire types.
 codegen:
 	cargo run --profile prod -q -p tantra-ffi-codegen --bin tantra-codegen
 	@echo "Codegen wrote:"
-	@for f in schema/domain_schema.json schema/openapi.json python/tantra/_tantra.pyi; do \
+	@for f in schema/domain_schema.json python/tantra/_tantra.pyi; do \
 		test -f "$$f" && echo "  $$f"; \
 	done
 

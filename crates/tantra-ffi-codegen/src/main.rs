@@ -1,15 +1,15 @@
 //! CLI binary for `tantra-ffi-codegen` (`tantra-codegen`).
 //!
-//! Generates the JSON Schema, OpenAPI 3.1, and Python type-stub artifacts from
-//! the `tantra-core` wire types and writes them to disk, or prints a single
-//! artifact to stdout. A thin wrapper around the library; argument parsing is
-//! done here without any external dependencies.
+//! Generates the JSON Schema (`domain_schema.json`) and Python type-stub
+//! (`_tantra.pyi`) artifacts from the `tantra-core` wire types and writes them
+//! to disk, or prints a single artifact to stdout. A thin wrapper around the
+//! library; argument parsing is done here without any external dependencies.
 
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tantra_ffi_codegen::{domain_schema, openapi_document, pyi_stubs, write_all};
+use tantra_ffi_codegen::{domain_schema, pyi_stubs, write_all};
 
 const USAGE: &str = "\
 tantra-codegen — generate tantra-core wire schema artifacts
@@ -18,16 +18,15 @@ USAGE:
     tantra-codegen [OPTIONS]
 
 OPTIONS:
-    --schema-out DIR   Directory for domain_schema.json and openapi.json
+    --schema-out DIR   Directory for domain_schema.json
                        [default: schema]
     --pyi-out DIR      Directory for _tantra.pyi
                        [default: python/tantra]
     --print-schema     Print the JSON Schema document to stdout and exit
-    --print-openapi    Print the OpenAPI 3.1 document to stdout and exit
     --print-pyi        Print the Python type stubs to stdout and exit
     --help             Print this help text and exit
 
-Without a --print-* flag, all three artifacts are written to disk and each
+Without a --print-* flag, both artifacts are written to disk and each
 written path is printed to stdout.
 ";
 
@@ -53,10 +52,6 @@ fn main() -> ExitCode {
             println!("{}", pretty_json(&domain_schema()));
             ExitCode::SUCCESS
         }
-        Some(PrintTarget::Openapi) => {
-            println!("{}", pretty_json(&openapi_document()));
-            ExitCode::SUCCESS
-        }
         Some(PrintTarget::Pyi) => {
             print!("{}", pyi_stubs());
             ExitCode::SUCCESS
@@ -69,7 +64,6 @@ fn main() -> ExitCode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PrintTarget {
     Schema,
-    Openapi,
     Pyi,
 }
 
@@ -100,7 +94,6 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
                 pyi_out = PathBuf::from(value);
             }
             "--print-schema" => set_print(&mut print, PrintTarget::Schema)?,
-            "--print-openapi" => set_print(&mut print, PrintTarget::Openapi)?,
             "--print-pyi" => set_print(&mut print, PrintTarget::Pyi)?,
             other => return Err(format!("unknown argument: {other}")),
         }
@@ -115,9 +108,7 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
 
 fn set_print(print: &mut Option<PrintTarget>, target: PrintTarget) -> Result<(), String> {
     if print.is_some() {
-        return Err(
-            "only one of --print-schema, --print-openapi, --print-pyi may be given".to_owned(),
-        );
+        return Err("only one of --print-schema, --print-pyi may be given".to_owned());
     }
     *print = Some(target);
     Ok(())

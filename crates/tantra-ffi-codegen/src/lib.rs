@@ -1,18 +1,20 @@
 //! Deterministic code generator for the `tantra-core` wire contract.
 //!
-//! Produces three artifacts from the canonical [`tantra_core`] and
+//! Produces two artifacts from the canonical [`tantra_core`] and
 //! [`tantra_research`] wire types:
 //!
-//! 1. a combined JSON Schema document ([`domain_schema`]),
-//! 2. an OpenAPI 3.1 document ([`openapi_document`]), and
-//! 3. Python type stubs for the `tantra._tantra` extension module
+//! 1. a combined JSON Schema document ([`domain_schema`]), and
+//! 2. Python type stubs for the `tantra._tantra` extension module
 //!    ([`pyi_stubs`]).
+//!
+//! The canonical OpenAPI 3.1 document for the runtime REST API lives in
+//! `tantra-runtime/crates/tantra-runtime-server/schema/openapi.v2.json`.
 //!
 //! All artifacts are generated deterministically: identical inputs always
 //! produce identical output, so the artifacts can be committed and diffed.
-//! The pure generators (`domain_schema`, `openapi_document`, `pyi_stubs`)
-//! perform no I/O at all. The single sanctioned I/O entry point is
-//! [`write_all`], which the `tantra-codegen` CLI binary (`main.rs`) drives.
+//! The pure generators (`domain_schema`, `pyi_stubs`) perform no I/O at all.
+//! The single sanctioned I/O entry point is [`write_all`], which the
+//! `tantra-codegen` CLI binary (`main.rs`) drives.
 
 use std::path::{Path, PathBuf};
 
@@ -190,105 +192,6 @@ pub fn domain_schema() -> Value {
         "description": "Generated deterministically by tantra-ffi-codegen; do not edit by hand.",
         "version": core::SCHEMA_VERSION as u64,
         "definitions": definitions(),
-    })
-}
-
-/// OpenAPI 3.1 document for the headless `tantra` runtime REST API.
-///
-/// The `components.schemas` object is cloned from the domain schema's
-/// `definitions` so the two documents can never drift apart.
-pub fn openapi_document() -> Value {
-    let schemas = domain_schema()
-        .get("definitions")
-        .cloned()
-        .expect("domain_schema always contains definitions");
-
-    json!({
-        "openapi": "3.1.0",
-        "info": {
-            "title": "tantra runtime API",
-            "version": core::API_VERSION,
-            "description": "Generated deterministically by tantra-ffi-codegen; do not edit by hand.",
-        },
-        "paths": {
-            "/health": {
-                "get": {
-                    "operationId": "health",
-                    "summary": "System health",
-                    "responses": { "200": { "description": "OK" } },
-                }
-            },
-            "/version": {
-                "get": {
-                    "operationId": "version",
-                    "summary": "Runtime and API version",
-                    "responses": { "200": { "description": "OK" } },
-                }
-            },
-            "/orders": {
-                "post": {
-                    "operationId": "placeOrder",
-                    "summary": "Place a validated order",
-                    "requestBody": {
-                        "required": true,
-                        "content": {
-                            "application/json": {
-                                "schema": { "$ref": "#/components/schemas/OrderRequest" },
-                            }
-                        },
-                    },
-                    "responses": {
-                        "200": { "description": "OrderAck" },
-                        "400": { "description": "Risk refused" },
-                    },
-                }
-            },
-            "/positions": {
-                "get": {
-                    "operationId": "positions",
-                    "summary": "Current open positions",
-                    "responses": { "200": { "description": "OK" } },
-                }
-            },
-            "/portfolio": {
-                "get": {
-                    "operationId": "portfolio",
-                    "summary": "Balance and holdings",
-                    "responses": { "200": { "description": "OK" } },
-                }
-            },
-            "/risk": {
-                "get": {
-                    "operationId": "risk",
-                    "summary": "Live risk gate state",
-                    "responses": { "200": { "description": "OK" } },
-                }
-            },
-            "/market-data/quote/{id}": {
-                "get": {
-                    "operationId": "quote",
-                    "summary": "Latest quote",
-                    "parameters": [
-                        {
-                            "name": "id",
-                            "in": "path",
-                            "required": true,
-                            "schema": { "type": "string" },
-                        }
-                    ],
-                    "responses": { "200": { "description": "OK" } },
-                }
-            },
-        },
-        "components": { "schemas": schemas },
-        "tags": [
-            { "name": "health" },
-            { "name": "orders" },
-            { "name": "positions" },
-            { "name": "portfolio" },
-            { "name": "risk" },
-            { "name": "market-data" },
-        ],
     })
 }
 
@@ -572,11 +475,13 @@ def multi_period_cashflow_optimize(request_json: str, schedule: str = "india-dis
     .to_owned()
 }
 
-/// Write all three generated artifacts to disk.
+/// Write both generated artifacts (`domain_schema.json` and `_tantra.pyi`) to disk.
 ///
-/// `out_dir` receives `domain_schema.json` and `openapi.json`; `pyi_out`
-/// receives `_tantra.pyi`. Both directories are created (recursively) if
-/// missing. Returns the paths of the written files, in a stable order.
+/// `out_dir` receives `domain_schema.json`; `pyi_out` receives `_tantra.pyi`.
+/// (The canonical OpenAPI document lives in
+/// `tantra-runtime/crates/tantra-runtime-server/schema/openapi.v2.json`.)
+/// Both directories are created (recursively) if missing. Returns the paths of
+/// the written files, in a stable order.
 pub fn write_all(out_dir: &Path, pyi_out: &Path) -> std::io::Result<Vec<PathBuf>> {
     std::fs::create_dir_all(out_dir)?;
     std::fs::create_dir_all(pyi_out)?;
@@ -584,13 +489,10 @@ pub fn write_all(out_dir: &Path, pyi_out: &Path) -> std::io::Result<Vec<PathBuf>
     let schema_path = out_dir.join("domain_schema.json");
     std::fs::write(&schema_path, pretty_json(&domain_schema()))?;
 
-    let openapi_path = out_dir.join("openapi.json");
-    std::fs::write(&openapi_path, pretty_json(&openapi_document()))?;
-
     let pyi_path = pyi_out.join("_tantra.pyi");
     std::fs::write(&pyi_path, pyi_stubs())?;
 
-    Ok(vec![schema_path, openapi_path, pyi_path])
+    Ok(vec![schema_path, pyi_path])
 }
 
 /// Serialize a `Value` as pretty JSON with two-space indentation and a

@@ -4382,6 +4382,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tantra-exec-audit"
+version = "0.1.0"
+dependencies = [
+ "arrow",
+ "async-trait",
+ "chrono",
+ "clap",
+ "hex",
+ "parquet",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tantra-exec-core",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "tantra-exec-core"
 version = "0.1.0"
 dependencies = [
@@ -4688,6 +4709,7 @@ dependencies = [
  "http-body-util",
  "json5",
  "jsonwebtoken",
+ "prometheus",
  "rand 0.8.8",
  "rsa 0.10.0",
  "rust_decimal",
@@ -4706,6 +4728,7 @@ dependencies = [
  "tantra-agent-llm",
  "tantra-agent-mcp",
  "tantra-core",
+ "tantra-exec-audit",
  "tantra-exec-core",
  "tantra-exec-paper",
  "tantra-exec-router",
@@ -4725,6 +4748,7 @@ dependencies = [
  "tower 0.4.13",
  "tower-http 0.5.2",
  "tracing",
+ "tracing-subscriber",
  "uuid",
 ]
 

@@ -1,13 +1,13 @@
 //! Integration tests for `tantra-ffi-codegen`.
 //!
 //! These tests pin the public contract of the generated artifacts: the JSON
-//! Schema document, the OpenAPI 3.1 document, the Python type stubs, and the
-//! `write_all` file-writing entry point.
+//! Schema document, the Python type stubs, and the `write_all` file-writing
+//! entry point.
 
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tantra_ffi_codegen::{SCHEMA_VERSION, domain_schema, openapi_document, pyi_stubs, write_all};
+use tantra_ffi_codegen::{SCHEMA_VERSION, domain_schema, pyi_stubs, write_all};
 
 #[test]
 fn domain_schema_has_definitions() {
@@ -74,38 +74,6 @@ fn domain_schema_has_v12_research_contracts() {
             "definitions is missing {key}"
         );
     }
-    let openapi = openapi_document();
-    assert!(
-        openapi["components"]["schemas"]
-            .get("ResearchDossier")
-            .is_some(),
-        "openapi components must mirror the research definitions"
-    );
-}
-
-#[test]
-fn openapi_is_310() {
-    let doc = openapi_document();
-    assert_eq!(doc["openapi"], "3.1.0");
-    assert_eq!(doc["info"]["version"], "v1");
-
-    let schemas = doc["components"]["schemas"]
-        .as_object()
-        .expect("components.schemas must be an object");
-    assert!(
-        schemas.contains_key("OrderRequest"),
-        "components.schemas.OrderRequest must exist"
-    );
-
-    let paths = doc["paths"].as_object().expect("paths must be an object");
-    let orders = paths
-        .get("/orders")
-        .and_then(|v| v.as_object())
-        .expect("paths./orders must be an object");
-    assert!(
-        orders.get("post").is_some(),
-        "paths./orders.post must exist"
-    );
 }
 
 #[test]
@@ -137,7 +105,13 @@ fn write_all_writes_files() {
     let pyi_dir = root.join("pyi");
 
     let paths = write_all(&schema_dir, &pyi_dir).expect("write_all must succeed");
-    assert_eq!(paths.len(), 3, "expected exactly 3 written paths");
+    assert_eq!(paths.len(), 2, "expected exactly 2 written paths");
+    assert_eq!(paths[0], schema_dir.join("domain_schema.json"));
+    assert_eq!(paths[1], pyi_dir.join("_tantra.pyi"));
+    assert!(
+        !schema_dir.join("openapi.json").exists(),
+        "openapi.json must not be emitted by tantra-ffi-codegen"
+    );
 
     for path in &paths {
         let contents = fs::read_to_string(path).unwrap_or_else(|err| {

@@ -1422,6 +1422,24 @@ class ResponseEnvelope(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_TradingStateChange(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_TradingStateResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    schema_version: str
+
+
 class ReturnBucketRow(TypedDict, total=False):
     """One row of the 16-bucket or 10-bps return distribution table."""
 
@@ -1933,6 +1951,27 @@ class TradeConnectorRayDto(TypedDict, total=False):
     stopped_out: bool
     to_index: int
     to_price: str
+
+
+class TradingStateChange(TypedDict, total=False):
+    """`PUT /trading-state` response: the state now in force and the one it replaced."""
+
+    previous: TradingState
+    state: TradingState
+
+
+class TradingStateRequest(TypedDict, total=False):
+    """`PUT /trading-state` request body: the state the operator wants (ADR 0018 decision 7)."""
+
+    override_limit_halt: bool
+    reason: str | None
+    state: TradingState
+
+
+class TradingStateResponse(TypedDict, total=False):
+    """`GET /trading-state` response: the operator trading state the write routes evaluate against."""
+
+    state: TradingState
 
 
 class UniverseDetailResponse(TypedDict, total=False):

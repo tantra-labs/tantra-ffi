@@ -27,11 +27,13 @@ from ._models import (
     StrategySweepRequest,
     StrategySweepResponse,
 )
+from ._ops import OPENAPI_SHA256
 
 __all__ = [
     "BacktestResult",
     "Client",
     "ClientError",
+    "OPENAPI_SHA256",
     "RuntimeConfigError",
     "RuntimeEndpoint",
     "Transport",
