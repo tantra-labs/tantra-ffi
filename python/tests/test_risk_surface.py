@@ -1,43 +1,25 @@
-"""Tests for the pure-Python `tantra.risk` surface (T13 wheel port).
-
-The compiled engine is covered by `test_risk.py`; this file exercises the
-promoted pure-Python pre-trade checks and the lazy-native fallback.
-"""
-
-from decimal import Decimal
+"""Tests for the `tantra.risk` facade over the native Rust `RiskEngine`."""
 
 import pytest
-import tantra
-import tantra.risk
 from tantra import _tantra
 from tantra.risk import (
     OrderRejected,
+    RiskEngine,
+    RiskLimits,
     RiskRefusal,
     RiskRefusalRecord,
+    RiskRefused,
     RiskRefusedError,
-    _native_attr,
     check_order,
-    check_state,
     limits_from_config,
 )
 
 
-class _Side:
-    def __init__(self, value: str) -> None:
-        self.value = value
-
-
-def test_native_attr_schema_version() -> None:
-    assert _native_attr("SCHEMA_VERSION") == tantra.SCHEMA_VERSION
-
-
-def test_native_attr_compiled_engine_is_native() -> None:
-    assert _native_attr("RiskEngine") is _tantra.RiskEngine
-
-
-def test_lazy_native_import_raises_runtime_error() -> None:
-    with pytest.raises(RuntimeError):
-        from tantra.risk import RiskStage  # noqa: F401
+def test_native_classes_reexported() -> None:
+    assert RiskEngine is _tantra.RiskEngine
+    assert RiskLimits is _tantra.RiskLimits
+    assert RiskRefused is _tantra.RiskRefused
+    assert RiskRefusedError is _tantra.RiskRefused
 
 
 def test_refusal_dataclasses_constructible() -> None:
@@ -50,46 +32,6 @@ def test_refusal_dataclasses_constructible() -> None:
     assert refused.ts == 123
     rejected = OrderRejected("order-1", 123, "ErrorCode::RiskRefused")
     assert rejected.reason == "ErrorCode::RiskRefused"
-
-
-def test_check_state_halted_refuses_everything() -> None:
-    refusal = check_state(_Side("BUY"), Decimal(1), Decimal(1), "halted")
-    assert refusal is not None
-    assert refusal.code == "risk_trading_halted"
-    assert check_state(_Side("SELL"), Decimal(1), Decimal(1), "halted") is not None
-
-
-def test_check_state_active_approves() -> None:
-    assert check_state(_Side("BUY"), Decimal(2), Decimal(1), "active") is None
-    assert check_state(_Side("SELL"), Decimal(2), Decimal(1), "active") is None
-
-
-def test_check_state_reducing_refuses_opening_buy() -> None:
-    # long +1, BUY 2 -> after +3 outside [0, +1] -> refused
-    refusal = check_state(_Side("BUY"), Decimal(2), Decimal(1), "reducing")
-    assert refusal is not None
-    assert refusal.code == "risk_reduce_only_violation"
-
-
-def test_check_state_reducing_refuses_overselling() -> None:
-    # long +1, SELL 2 -> after -1 outside [0, +1] -> refused
-    assert check_state(_Side("SELL"), Decimal(2), Decimal(1), "reducing") is not None
-
-
-def test_check_state_reducing_approves_closing_sell() -> None:
-    # long +1, SELL 1 -> after 0 in [0, +1] -> approved
-    assert check_state(_Side("SELL"), Decimal(1), Decimal(1), "reducing") is None
-
-
-def test_check_state_reducing_approves_zero_quantity_buy() -> None:
-    # long +1, BUY 0 -> after +1 in [0, +1] -> approved
-    assert check_state(_Side("BUY"), Decimal(0), Decimal(1), "reducing") is None
-
-
-def test_check_state_reducing_refuses_flat_position() -> None:
-    # flat +0 refuses everything while reducing
-    assert check_state(_Side("BUY"), Decimal(1), Decimal(0), "reducing") is not None
-    assert check_state(_Side("SELL"), Decimal(1), Decimal(0), "reducing") is not None
 
 
 def test_limits_from_config_passes_through_known_keys() -> None:
@@ -129,7 +71,7 @@ def _order() -> "_tantra.OrderRequest":
 
 
 def test_check_order_refuses_unregistered_algo() -> None:
-    engine = _tantra.RiskEngine()
+    engine = RiskEngine()
     with pytest.raises(RiskRefusedError) as excinfo:
         check_order(engine, _order())
     assert excinfo.value.rule
@@ -137,6 +79,6 @@ def test_check_order_refuses_unregistered_algo() -> None:
 
 
 def test_check_order_passes_once_registered() -> None:
-    engine = _tantra.RiskEngine()
+    engine = RiskEngine()
     engine.register_algo("algo-1", "desk", "2026-01-05T04:00:00Z")
     check_order(engine, _order())

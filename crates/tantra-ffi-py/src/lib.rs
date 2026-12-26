@@ -119,7 +119,7 @@ pub fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// PyO3 entry point for `tantra._tantra` (maturin renames the cdylib).
-#[pymodule]
+#[pymodule(gil_used = false)]
 fn _tantra(m: &Bound<'_, PyModule>) -> PyResult<()> {
     init_module(m)
 }

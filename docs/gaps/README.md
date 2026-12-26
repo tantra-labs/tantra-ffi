@@ -10,15 +10,17 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 
 | # | Title | Scope | Status |
 |---|-------|-------|--------|
-| [0003](0003-python-risk-never-uses-native-engine.md) | `tantra.risk` never reaches the compiled RiskEngine | high design-flaw | open, narrowed (native facade done `fac0343`; bind remaining risk types) — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0004](0004-stub-and-codegen-drift-gate.md) | Hand-written stub codegen and no drift gate for generated artifacts | high design-flaw | open, narrowed (native facade done `fac0343`; bind remaining risk types) — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0005](0005-wheel-release-matrix.md) | Linux-only abi3 wheel, no release pipeline, no version sync | high deployment | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0006](0006-python-fallback-parity-vectors.md) | Pure-Python copies of Rust domain logic without parity vectors | high duplication | open, narrowed (risk parity incl. order-rate/OTR done; freeze case blocked on InstrumentId map-key serde; `fac0343`; other modules remain) — [plan 0005](../plans/0005-design-review-2026-11.md) |
-| [0010](0010-pyclass-borrow-under-detach.md) | `#[pyclass]` borrow and re-entrancy under `py.detach` | medium design-flaw | open — [plan 0005](../plans/0005-design-review-2026-11.md) |
+| [0017](0017-time-helpers-and-paper-ts-option.md) | Unified `tantra.time` naive-datetime guard and `Option<&str>` `ts_iso` in `PaperExchange` | `tantra-ffi-py`, `python/tantra` | open (2026-12-26) |
 
 ## Closed Gaps
 
 | # | Title | Closed In |
+|---|-------|-----------|
+| 0005 | Linux-only abi3 wheel, no release pipeline, no version sync | 2026-12-26 (root plan 0027 step 26): `pyproject.toml` `dynamic = ["version"]`, Linux/macOS/Windows OS classifiers, `pyarrow`/`pydantic` required dependencies, `auto-initialize` moved to `[dev-dependencies]` in `tantra-ffi-py`, and `.github/workflows/release.yml` added with `PyO3/maturin-action@v1` matrix (`manylinux_2_28` `x86_64`/`aarch64`, `macos` `universal2`, `windows` `x64`, `sdist`, `v*` PyPI trusted publishing + `__version__` smoke check) |
+| 0003 | `tantra.risk` never reaches the compiled RiskEngine | 2026-12-26 (root plan 0027 step 24): migrated `tantra-examples/harness/runner.py` onto `RiskEngine`, retired unbound `TradingState`/`RiskStage`/`Command`/`RiskDecision`/`check_state`/`_native_attr`/`_POSITION_EPS` from `tantra.risk`, and updated `test_risk_surface.py` |
+| 0006 | Pure-Python copies of Rust domain logic without parity vectors | 2026-12-26 (root plan 0027 step 24): added `freeze_limit_exceeded_refused` to `risk_golden.rs` / `risk_golden.json` and `domain_golden.rs` / `domain_golden.json` + `test_domain_parity.py` covering sizing, portfolio/position, analytics/quant, order_state, and metrics |
+| 0010 | `#[pyclass]` borrow and re-entrancy under `py.detach` | 2026-12-26 (root plan 0027 step 23): `PaperExchange`, `RiskEngine`, `StrategyRunner`, and `InprocRuntime` are `frozen` with `parking_lot::Mutex` (never held across Python callbacks), `#[pymodule(gil_used = false)]` enabled, and `test_concurrent_access.py` verifies concurrent threads + re-entrancy |
+| 0004 | Hand-written stub codegen and no drift gate for generated artifacts | 2026-12-26 (root plan 0027 step 23): `tantra-ffi-codegen` `_tantra.pyi` synced with all native classes/functions/indicators, `test_stub_matches_native.py` enforces parity, CI runs codegen diff + `gen_client_models.py --check` + `mypy --strict` on stubs and generated client models |
 |---|-------|-----------|
 | 0008 | Arrow decimal rescale truncates; micros timestamps; two store scales | 2026-12-25 (root plan 0027 step 22), `dc52109`: exact scale-8 conversion or an error; `Timestamp(Nanosecond, UTC)` on all exports; store writes `decimal128(38, 8)` and reads 10/8/float64 |
 | 0015 | Paper session returned `Decimal('-0')` for a flat position | 2026-12-25 (root plan 0027 step 22), `dc52109`: zero reaches Python as positive zero. The `tantra-examples` `06_paper_trading.py` normalisation can go once examples install this wheel (root plan 0027 step 26) |

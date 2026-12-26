@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "tantra"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Native Python SDK for the Tantra trading core: exact-decimal types, SEBI pre-trade risk gate, and Arrow zero-copy data bridge (compiled from tantra-ffi via PyO3)."
 readme = "python/README.md"
 requires-python = ">=3.10"
@@ -14,8 +14,14 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Rust",
     "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
     "Topic :: Office/Business :: Financial :: Investment",
     "License :: OSI Approved :: GNU Affero General Public License v3",
+]
+dependencies = [
+    "pyarrow>=15",
+    "pydantic>=2",
 ]
 
 [project.optional-dependencies]

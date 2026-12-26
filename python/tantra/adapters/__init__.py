@@ -44,6 +44,7 @@ from tantra.adapters.errors import (
     CapabilityError,
     SessionError,
     SessionExpired,
+    UnsupportedOrderParameter,
 )
 from tantra.adapters.models import (
     DepthLevel,
@@ -89,7 +90,9 @@ from tantra.adapters.session import (
     SessionProvider,
     Token,
     TokenSession,
+    totp_code,
 )
+from tantra.adapters.wire import OrderWireMap
 
 __all__ = [
     "DEFAULT_REFRESH_MARGIN_NS",
@@ -120,6 +123,7 @@ __all__ = [
     "MarketDataClient",
     "MarketDepth",
     "OrderReport",
+    "OrderWireMap",
     "Product",
     "RateLimitExceeded",
     "RateLimiter",
@@ -138,6 +142,7 @@ __all__ = [
     "Subscription",
     "Token",
     "TokenSession",
+    "UnsupportedOrderParameter",
     "available_adapters",
     "capability_for_method",
     "default_registry",
@@ -149,4 +154,5 @@ __all__ = [
     "resolve_execution_adapter",
     "resolve_full_adapter",
     "resolve_market_data_adapter",
+    "totp_code",
 ]

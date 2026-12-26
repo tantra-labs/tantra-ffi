@@ -116,7 +116,7 @@ class FileSecretStore(SecretStore):
         encrypted = self._read().get(key)
         if encrypted is None:
             return None
-        return self._fernet.decrypt(encrypted.encode("ascii")).decode("utf-8")
+        return str(self._fernet.decrypt(encrypted.encode("ascii")).decode("utf-8"))
 
     def delete(self, key: str) -> None:
         payload = self._read()

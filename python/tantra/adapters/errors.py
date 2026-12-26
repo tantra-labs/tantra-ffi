@@ -59,6 +59,18 @@ class CapabilityError(AdapterError):
     code: ClassVar[str] = "adapter.capability_unsupported"
 
 
+class UnsupportedOrderParameter(CapabilityError, ValueError):
+    """Raised when an order parameter cannot be represented by a broker wire format."""
+
+    code: ClassVar[str] = "adapter.unsupported_order_parameter"
+
+    def __init__(self, broker: str, parameter: str, value: object) -> None:
+        self.broker = broker
+        self.parameter = parameter
+        self.value = value
+        super().__init__(f"broker {broker!r} does not support {parameter}={value!r}")
+
+
 class SessionError(AdapterError):
     """Recoverable session problem: token expired, keepalive failed, not yet connected."""
 
@@ -78,4 +90,5 @@ __all__ = [
     "CapabilityError",
     "SessionError",
     "SessionExpired",
+    "UnsupportedOrderParameter",
 ]

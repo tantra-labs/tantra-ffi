@@ -99,16 +99,18 @@ fn seeded_latency(seed: u64) -> tantra_exec_paper::NetworkLatency {
 
 /// The compiled paper-exchange engine: a deterministic, order-driven paper
 /// trading simulator (plan 0003, D1).
-#[pyclass(module = "tantra._tantra")]
+#[pyclass(module = "tantra._tantra", frozen)]
 pub struct PaperExchange {
-    pub(crate) inner: tantra_exec_paper::PaperExchange,
+    pub(crate) inner: parking_lot::Mutex<tantra_exec_paper::PaperExchange>,
 }
 
 impl PaperExchange {
     /// Lift a core engine into its Python wrapper (public Rust API).
     #[allow(dead_code)]
     pub(crate) fn from_core(inner: tantra_exec_paper::PaperExchange) -> Self {
-        Self { inner }
+        Self {
+            inner: parking_lot::Mutex::new(inner),
+        }
     }
 }
 
@@ -124,7 +126,9 @@ impl PaperExchange {
             }
             None => tantra_exec_paper::PaperExchange::new(cash),
         };
-        Ok(Self { inner })
+        Ok(Self {
+            inner: parking_lot::Mutex::new(inner),
+        })
     }
 
     /// Place an order; returns the broker order id (`PAPER-0001`, ...).
@@ -134,7 +138,7 @@ impl PaperExchange {
     /// instant expires it (state `CANCELLED`, `cancelled` event).
     #[pyo3(signature = (order, ts_iso="", gtd_until=None))]
     fn place_order(
-        &mut self,
+        &self,
         py: Python<'_>,
         order: &Bound<'_, OrderRequest>,
         ts_iso: &str,
@@ -145,30 +149,25 @@ impl PaperExchange {
         let broker_id = match gtd_until {
             Some(gtd) => {
                 let gtd = parse_ts(gtd)?;
-                py.detach(move || self.inner.submit_order_gtd(order_req, gtd, now))
+                py.detach(move || self.inner.lock().submit_order_gtd(order_req, gtd, now))
             }
-            None => py.detach(move || self.inner.submit_order(order_req, now)),
+            None => py.detach(move || self.inner.lock().submit_order(order_req, now)),
         }
         .map_err(exchange_error)?;
         Ok(broker_id)
     }
 
     /// Cancel a working order by its broker order id.
-    fn cancel_order(
-        &mut self,
-        py: Python<'_>,
-        broker_order_id: &str,
-        ts_iso: &str,
-    ) -> PyResult<()> {
+    fn cancel_order(&self, py: Python<'_>, broker_order_id: &str, ts_iso: &str) -> PyResult<()> {
         let now = parse_ts(ts_iso)?;
-        py.detach(move || self.inner.cancel_order(broker_order_id, now))
+        py.detach(move || self.inner.lock().cancel_order(broker_order_id, now))
             .map_err(exchange_error)
     }
 
     /// Amend a working order's limit price and/or quantity (both optional).
     #[pyo3(signature = (broker_order_id, limit_price=None, quantity=None, ts_iso=""))]
     fn amend_order(
-        &mut self,
+        &self,
         py: Python<'_>,
         broker_order_id: &str,
         limit_price: Option<&Bound<'_, PyAny>>,
@@ -180,48 +179,50 @@ impl PaperExchange {
         let now = parse_ts(ts_iso)?;
         py.detach(move || {
             self.inner
+                .lock()
                 .amend_order(broker_order_id, new_price, new_qty, now)
         })
         .map_err(exchange_error)
     }
 
     /// Feed one bar; the engine updates its market prices and re-matches.
-    fn feed_bar(&mut self, py: Python<'_>, bar: &Bound<'_, Bar>) -> PyResult<()> {
+    fn feed_bar(&self, py: Python<'_>, bar: &Bound<'_, Bar>) -> PyResult<()> {
         let core_bar = bar.borrow().inner.clone();
-        py.detach(move || self.inner.feed_bar(&core_bar));
+        py.detach(move || self.inner.lock().feed_bar(&core_bar));
         Ok(())
     }
 
     /// Feed one tick (quote or LTP); the engine updates its market prices.
-    fn feed_tick(&mut self, py: Python<'_>, tick: &Bound<'_, Tick>) -> PyResult<()> {
+    fn feed_tick(&self, py: Python<'_>, tick: &Bound<'_, Tick>) -> PyResult<()> {
         let core_tick = tick.borrow().inner.clone();
-        py.detach(move || self.inner.feed_tick(&core_tick));
+        py.detach(move || self.inner.lock().feed_tick(&core_tick));
         Ok(())
     }
 
     /// Advance the engine clock: expires GTD orders and re-matches
     /// latency-ready orders.
-    fn advance_to(&mut self, py: Python<'_>, ts_iso: &str) -> PyResult<()> {
+    fn advance_to(&self, py: Python<'_>, ts_iso: &str) -> PyResult<()> {
         let now = parse_ts(ts_iso)?;
-        py.detach(move || self.inner.advance_to(now));
+        py.detach(move || self.inner.lock().advance_to(now));
         Ok(())
     }
 
     /// Set the instrument's last market price (drives resting-limit matching).
     fn set_market_price(
-        &mut self,
+        &self,
         instrument: &Bound<'_, InstrumentId>,
         price: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
         let inst = instrument.borrow().inner.clone();
         let p = price_from_any(price)?;
-        self.inner.set_market_price(inst, p);
+        self.inner.lock().set_market_price(inst, p);
         Ok(())
     }
 
     /// Every fill so far, in engine order.
     fn fills(&self) -> Vec<FillReport> {
         self.inner
+            .lock()
             .fills()
             .iter()
             .map(|f| FillReport::from_core(f.clone()))
@@ -232,8 +233,9 @@ impl PaperExchange {
     /// is `order_accepted`, `fill`, `partial_fill`, `cancelled`, `rejected` or
     /// `stop_triggered`.
     fn events<'py>(&self, py: Python<'py>) -> PyResult<Vec<Bound<'py, PyDict>>> {
+        let guard = self.inner.lock();
         let mut out = Vec::new();
-        for ev in self.inner.events() {
+        for ev in guard.events() {
             let d = PyDict::new(py);
             match ev {
                 tantra_exec_paper::ExchangeEvent::OrderAccepted {
@@ -291,7 +293,8 @@ impl PaperExchange {
     /// Net position per instrument (wire `EXCHANGE:SYMBOL` string to Decimal).
     fn positions<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let d = PyDict::new(py);
-        for (inst, qty) in self.inner.positions() {
+        let guard = self.inner.lock();
+        for (inst, qty) in guard.positions() {
             d.set_item(inst.to_string(), decimal_to_pydecimal(py, qty)?)?;
         }
         Ok(d)
@@ -299,12 +302,14 @@ impl PaperExchange {
 
     /// Booked cash (Decimal).
     fn cash<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        decimal_to_pydecimal(py, self.inner.cash())
+        let cash = self.inner.lock().cash();
+        decimal_to_pydecimal(py, cash)
     }
 
     /// Equity = cash + sum(position * last) (Decimal).
     fn equity<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        decimal_to_pydecimal(py, self.inner.equity())
+        let equity = self.inner.lock().equity();
+        decimal_to_pydecimal(py, equity)
     }
 
     /// The instrument's best bid/ask (both Optional, absent until quoted).
@@ -315,7 +320,8 @@ impl PaperExchange {
         instrument: &Bound<'_, InstrumentId>,
     ) -> PyResult<Option<(Option<Bound<'py, PyAny>>, Option<Bound<'py, PyAny>>)>> {
         let inst = instrument.borrow().inner.clone();
-        match self.inner.depth(&inst) {
+        let depth = self.inner.lock().depth(&inst);
+        match depth {
             Some((bid, ask)) => {
                 let bid = bid
                     .map(|p| decimal_to_pydecimal(py, p.value()))
@@ -334,7 +340,8 @@ impl PaperExchange {
     /// avg_fill_price, state, reject_reason, submitted_ts.
     fn order<'py>(&self, py: Python<'py>, broker_order_id: &str) -> PyResult<Bound<'py, PyDict>> {
         let d = PyDict::new(py);
-        if let Some(wo) = self.inner.order(broker_order_id) {
+        let guard = self.inner.lock();
+        if let Some(wo) = guard.order(broker_order_id) {
             d.set_item("broker_order_id", &wo.broker_order_id)?;
             d.set_item("side", side_code(&wo.side))?;
             d.set_item("order_type", order_type_code(&wo.order_type))?;

@@ -122,10 +122,9 @@ impl RiskLimits {
 }
 
 /// The synchronous, non-bypassable pre-trade regulatory risk gate.
-#[pyclass(module = "tantra._tantra")]
-#[derive(Clone)]
+#[pyclass(module = "tantra._tantra", frozen)]
 pub struct RiskEngine {
-    pub(crate) inner: tantra_risk::RiskEngine,
+    pub(crate) inner: parking_lot::Mutex<tantra_risk::RiskEngine>,
 }
 
 #[pymethods]
@@ -140,82 +139,85 @@ impl RiskEngine {
                 tantra_risk::OtrConfig::default(),
             ),
         };
-        Self { inner }
+        Self {
+            inner: parking_lot::Mutex::new(inner),
+        }
     }
 
     /// Register a SEBI algo ID with the registry (audited).
-    fn register_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn register_algo(&self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
         let id = tantra_core::AlgoId::parse(algo_id)
             .map_err(|e| PyValueError::new_err(format!("invalid algo_id: {e}")))?;
-        let _ = self.inner.register_algo_by(&op, &id, ts);
+        let _ = self.inner.lock().register_algo_by(&op, &id, ts);
         Ok(())
     }
 
     fn is_algo_registered(&self, algo_id: &str) -> bool {
-        self.inner.is_algo_registered(algo_id)
+        self.inner.lock().is_algo_registered(algo_id)
     }
 
     /// Suspend a registered algo ID (SEBI Retail Algo Circular).
     fn suspend_algo(
-        &mut self,
+        &self,
         algo_id: &str,
         reason: &str,
         operator: &str,
         ts_iso: &str,
     ) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
-        let _ = self.inner.suspend_algo_by(&op, algo_id, reason, ts);
+        let _ = self.inner.lock().suspend_algo_by(&op, algo_id, reason, ts);
         Ok(())
     }
 
-    fn reactivate_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn reactivate_algo(&self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
-        let _ = self.inner.reactivate_algo_by(&op, algo_id, ts);
+        let _ = self.inner.lock().reactivate_algo_by(&op, algo_id, ts);
         Ok(())
     }
 
-    fn unregister_algo(&mut self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn unregister_algo(&self, algo_id: &str, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
-        let _ = self.inner.unregister_algo_by(&op, algo_id, ts);
+        let _ = self.inner.lock().unregister_algo_by(&op, algo_id, ts);
         Ok(())
     }
 
     /// Trip the platform-wide emergency kill switch.
-    fn halt_global(&mut self, reason: &str, ts_iso: &str) -> PyResult<()> {
+    fn halt_global(&self, reason: &str, ts_iso: &str) -> PyResult<()> {
         let ts = crate::error::parse_utc(ts_iso)?;
-        self.inner.halt_global(reason, ts);
+        self.inner.lock().halt_global(reason, ts);
         Ok(())
     }
 
     /// Resume from a manual halt; refused when a limit-breach halt is in force.
-    fn resume_global(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn resume_global(&self, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
         self.inner
+            .lock()
             .resume_global_by(&op, ts)
             .map(|_| ())
             .map_err(|e| crate::RiskRefused::new_err(format!("{e}; use resume_limit_halts")))
     }
 
     /// Resume every limit-breach halt (audited).
-    fn resume_limit_halts(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn resume_limit_halts(&self, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
-        let _ = self.inner.resume_limit_halts_by(&op, ts);
+        let _ = self.inner.lock().resume_limit_halts_by(&op, ts);
         Ok(())
     }
 
-    fn set_reduce_only(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn set_reduce_only(&self, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = audit(operator, ts_iso)?;
-        let _ = self.inner.set_reduce_only_by(&op, ts);
+        let _ = self.inner.lock().set_reduce_only_by(&op, ts);
         Ok(())
     }
 
     fn is_halted(&self) -> bool {
-        self.inner.global_state().is_halted()
+        self.inner.lock().global_state().is_halted()
     }
 
     fn global_state(&self) -> &'static str {
-        match self.inner.global_state() {
+        match self.inner.lock().global_state() {
             tantra_risk::GlobalState::Active => "ACTIVE",
             tantra_risk::GlobalState::ReduceOnly => "REDUCE_ONLY",
             tantra_risk::GlobalState::Halted { .. } => "HALTED",
@@ -224,7 +226,7 @@ impl RiskEngine {
 
     /// Set the operational circuit price band for a scrip.
     fn set_price_band(
-        &mut self,
+        &self,
         instrument: &Bound<'_, InstrumentId>,
         lower: &Bound<'_, PyAny>,
         upper: &Bound<'_, PyAny>,
@@ -237,6 +239,7 @@ impl RiskEngine {
         )
         .map_err(crate::error::conversion_err)?;
         self.inner
+            .lock()
             .set_price_band(instrument.borrow().inner.clone(), band);
         Ok(())
     }
@@ -245,13 +248,10 @@ impl RiskEngine {
     ///
     /// Raises [`crate::RiskRefused`] with the machine-readable refusal `rule`.
     #[pyo3(signature = (order, ts_iso=None))]
-    fn check_order(
-        &mut self,
-        order: &Bound<'_, OrderRequest>,
-        ts_iso: Option<&str>,
-    ) -> PyResult<()> {
+    fn check_order(&self, order: &Bound<'_, OrderRequest>, ts_iso: Option<&str>) -> PyResult<()> {
         let now = now_or_utc(ts_iso)?;
         self.inner
+            .lock()
             .check_order(&order.borrow().inner, now)
             .map_err(|r| crate::error::risk_refused(&r))
     }
@@ -262,7 +262,7 @@ impl RiskEngine {
     /// reducing SELL while refusing an order-opening BUY, matching `check_order`.
     #[pyo3(signature = (algo_id, instrument, side, quantity, limit_price=None, ts_iso=None))]
     fn check_order_fast(
-        &mut self,
+        &self,
         algo_id: &str,
         instrument: &Bound<'_, InstrumentId>,
         side: &Bound<'_, OrderSide>,
@@ -277,6 +277,7 @@ impl RiskEngine {
             None => None,
         };
         self.inner
+            .lock()
             .check_order_fast(
                 algo_id,
                 &instrument.borrow().inner,
@@ -290,32 +291,37 @@ impl RiskEngine {
 
     /// Gate a closed-grammar AI `Decision` (serde JSON string).
     #[pyo3(signature = (decision_json, ts_iso=None))]
-    fn check_decision(&mut self, decision_json: &str, ts_iso: Option<&str>) -> PyResult<()> {
+    fn check_decision(&self, decision_json: &str, ts_iso: Option<&str>) -> PyResult<()> {
         let now = now_or_utc(ts_iso)?;
         let decision = tantra_core::Decision::from_json_str(decision_json)
             .map_err(crate::error::conversion_err)?;
         self.inner
+            .lock()
             .check_decision(&decision, now)
             .map_err(|r| crate::error::risk_refused(&r))
     }
 
     /// Record a fill to update OTR and cumulative-turnover trackers.
-    fn record_fill(&mut self, fill: &Bound<'_, FillReport>) {
-        self.inner.record_fill(&fill.borrow().inner);
+    fn record_fill(&self, fill: &Bound<'_, FillReport>) {
+        self.inner.lock().record_fill(&fill.borrow().inner);
     }
 
     #[pyo3(signature = (algo_id, ts_iso=None))]
     fn otr_for_algo(&self, algo_id: &str, ts_iso: Option<&str>) -> PyResult<Option<String>> {
         let now = now_or_utc(ts_iso)?;
-        Ok(self.inner.otr_for_algo(algo_id, now).map(|d| d.to_string()))
+        Ok(self
+            .inner
+            .lock()
+            .otr_for_algo(algo_id, now)
+            .map(|d| d.to_string()))
     }
 
     fn total_refusals(&self) -> u64 {
-        self.inner.total_refusals()
+        self.inner.lock().total_refusals()
     }
 
     fn turnover_for_algo(&self, algo_id: &str) -> String {
-        self.inner.turnover_for_algo(algo_id).to_string()
+        self.inner.lock().turnover_for_algo(algo_id).to_string()
     }
 }
 

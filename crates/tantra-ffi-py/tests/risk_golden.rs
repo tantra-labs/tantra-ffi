@@ -150,6 +150,11 @@ fn cases() -> Vec<Value> {
             json!({ "order_rate_limit": { "max_orders": 2, "window_ms": 60000 } }),
             &[("1", 0), ("1", 1), ("1", 2)],
         ),
+        seq_case(
+            "freeze_limit_exceeded_refused",
+            json!({ "freeze_limits": { "NSE:RELIANCE": "15" } }),
+            &[("10", 0), ("20", 1)],
+        ),
         seq_case("otr_breaker_trips_without_fills", json!({}), &otr_orders()),
     ]
 }

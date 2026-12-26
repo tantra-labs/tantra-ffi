@@ -2,10 +2,10 @@
 #
 # `crates/tantra-ffi-py` is a PyO3 extension module. Building it and running
 # its test harness requires a CPython interpreter with development headers and
-# a shared library. The default `/usr/bin/python3` on this host ships no dev
-# headers, so we point PyO3 at a full conda-forge CPython 3.12 that does.
+# a shared library.
 #
-# Override in your shell with `PYO3_PYTHON=/path/to/python3` (e.g. when using
-# a virtualenv created by `make bootstrap-python`).
-[env]
-PYO3_PYTHON = "/usr/bin/python3"
+# Override in your shell with `PYO3_PYTHON=/path/to/python3` when building
+# against a specific interpreter (e.g. a virtualenv created by
+# `make bootstrap-python` or `actions/setup-python` in CI).
+# [env]
+# PYO3_PYTHON = "/path/to/python3"

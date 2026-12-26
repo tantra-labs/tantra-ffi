@@ -5,31 +5,52 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   rust:
-    name: Rust gate (fmt / clippy / test)
+    name: Rust gate (fmt / clippy / test / prod / deny)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Checkout superproject + siblings over HTTPS
+        uses: actions/checkout@v4
         with:
-          components: rustfmt, clippy
+          repository: tantra-labs/tantra-labs
+          submodules: recursive
+          fetch-depth: 1
+      - name: Install Rust toolchain from rust-toolchain.toml
+        uses: dtolnay/rust-toolchain@master
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tantra-ffi
       # `cargo test --workspace` builds crates/tantra-ffi-py, whose PyO3 build
       # script requires a CPython with development headers. setup-python
-      # provides one; PYO3_PYTHON exported here overrides the repo-local
-      # default in .cargo/config.toml.
+      # provides one; PYO3_PYTHON exported here overrides any local default.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Point PyO3 at the CI CPython
         run: echo "PYO3_PYTHON=$(which python)" >> "$GITHUB_ENV"
       - name: Check formatting
+        working-directory: tantra-ffi
         run: cargo fmt --check
       - name: Clippy (deny warnings)
-        run: cargo clippy --all-targets -- -D warnings
+        working-directory: tantra-ffi
+        run: cargo clippy --workspace --all-targets --locked --profile prod -- -D warnings
       - name: Workspace tests
-        run: cargo test --workspace
+        working-directory: tantra-ffi
+        run: cargo test --workspace --locked --profile prod
+      - name: Build canonical prod artifacts
+        working-directory: tantra-ffi
+        run: cargo build --workspace --locked --profile prod
+      - name: Cargo deny (advisories, licenses, bans)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check --config deny.toml
+          manifest-path: tantra-ffi/Cargo.toml
       - name: Enforce tests only in tests/ (no #[cfg(test)] in src/)
+        working-directory: tantra-ffi
         run: |
           if grep -rn "#\[cfg(test)\]" crates/*/src/; then
             echo "::error::Found #[cfg(test)] in crates/*/src/. Tests must live in tests/ (parallel to src/)."
@@ -38,23 +59,48 @@ jobs:
           echo "OK: no #[cfg(test)] found in crates/*/src/."
 
   python:
-    name: Python wheel (maturin develop + pytest)
+    name: Python wheel (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Checkout superproject + siblings over HTTPS
+        uses: actions/checkout@v4
         with:
-          components: rustfmt, clippy
+          repository: tantra-labs/tantra-labs
+          submodules: recursive
+          fetch-depth: 1
+      - name: Install Rust toolchain from rust-toolchain.toml
+        uses: dtolnay/rust-toolchain@master
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tantra-ffi
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install Python build/test deps
-        run: pip install maturin pytest pyarrow
+        run: pip install maturin pytest pyarrow mypy
       - name: Point PyO3 at the CI CPython
         run: echo "PYO3_PYTHON=$(which python)" >> "$GITHUB_ENV"
       - name: Codegen crate tests
-        run: cargo test -p tantra-ffi-codegen
+        working-directory: tantra-ffi
+        run: cargo test -p tantra-ffi-codegen --locked --profile prod
+      - name: Check codegen & stub drift
+        working-directory: tantra-ffi
+        run: |
+          cargo run --locked --profile prod -q -p tantra-ffi-codegen --bin tantra-codegen
+          git diff --exit-code schema python/tantra/_tantra.pyi
+      - name: Check client models & ops drift (if sibling openapi.v2.json present)
+        working-directory: tantra-ffi
+        run: python3 scripts/gen_client_models.py --check
+      - name: Type-check generated stubs and client models
+        working-directory: tantra-ffi
+        run: mypy --strict python/tantra/_tantra.pyi python/tantra/client/_models.py python/tantra/client/_ops.py
       - name: Build & install editable wheel
-        run: maturin develop
+        working-directory: tantra-ffi
+        run: maturin develop --profile prod -- --locked
       - name: Run pytest suite
+        working-directory: tantra-ffi
         run: pytest -q python/tests

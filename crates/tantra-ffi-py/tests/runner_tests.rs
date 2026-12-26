@@ -168,7 +168,7 @@ fn submit_order_gates_and_acks() {
         assert!(err.is_instance_of::<tantra_ffi_py::RiskRefused>(py));
 
         // Resuming restores order flow.
-        runner.call_method1("resume_global", ())?;
+        runner.call_method1("resume_global", ("op", TS))?;
         let order3 = limit_order(py, &m, "2450.75")?;
         let ack2 = runner.call_method1("submit_order", (order3, TS))?;
         let status2: String = ack2.getattr("status")?.extract()?;

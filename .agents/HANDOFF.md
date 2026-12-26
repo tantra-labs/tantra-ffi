@@ -1,7 +1,16 @@
 # HANDOFF — `tantra-ffi` (Tier 4, Soul)
 
 ## Latest Batch
-- **Plan 0003 follow-ons closed (2026-11-16)**: GTD facade
+- **Root plan 0027 Step 24 (2026-12-26, gaps 0003, 0006 & root 0021 closed)**:
+  - Migrated `tantra-examples/tantra_examples/harness/runner.py` off `check_state`/`TradingState`/`RiskStage` onto `RiskEngine`; retired unbound `TradingState`, `RiskStage`, `Command`, `RiskDecision`, `check_state`, `_native_attr`, and `_POSITION_EPS` from `python/tantra/risk.py` and updated `test_risk_surface.py`.
+  - Added `freeze_limit_exceeded_refused` to `risk_golden.rs` / `risk_golden.json` and created `crates/tantra-ffi-py/tests/domain_golden.rs` (`domain_golden.json` + `python/tests/test_domain_parity.py`) covering sizing, portfolio/position, analytics/quant, order_state, and metrics.
+  - Wired `python/tantra/backtest/simulated.py` `NextOpenExecution(backend="native")` to `PaperExchange` via `_NativeSim`/`_NativeL2` and verified fill/cash parity in `python/tests/test_simulated_native_parity.py`.
+- **Root plan 0027 Step 23 (2026-12-26, gaps 0010 & 0004 closed)**:
+  - `PaperExchange`, `RiskEngine`, `StrategyRunner`, and `InprocRuntime` are now `#[pyclass(..., frozen)]` backed by `parking_lot::Mutex` (locks dropped before Python callbacks or blocking `py.detach` work), and `_tantra` declares `#[pymodule(gil_used = false)]`. Verified with `python/tests/test_concurrent_access.py`.
+  - `tantra-ffi-codegen` `pyi_stubs()` updated to match every public native class, method, property, function, and `Rust*` indicator; `python/tests/test_stub_matches_native.py` enforces stub-to-native parity; `.github/workflows/ci.yml` gates codegen drift, `scripts/gen_client_models.py --check`, and `mypy --strict` on `_tantra.pyi` and generated client models (`_models.py`, `_ops.py`).
+  - Also fixed stale Step 6 signatures in `crates/tantra-ffi-py/tests/risk_tests.rs` and `runner_tests.rs`.
+- **Root plan 0027 Step 22 (2026-12-25, gaps 0007, 0008, 0011, 0015 closed)**:
+  - Single `TantraError` base (`RiskRefused` with `.rule/.code/.context`, `ConversionError(TantraError, ValueError)`), strict decimal extraction, exact `Decimal128(38, 8)` Arrow/Parquet round-trip, nanosecond timestamps, and no `-0` on flat positions.
   (`PaperSession.place_order(gtd_until=)` → `submit_order_gtd`, `test_paper_gtd.py`;
   commit `930a6bf`) and the l2_sim native golden-tape parity contract
   (`test_l2_native_parity.py` golden tape + `l2_sim.py` permanent scope + a

@@ -62,7 +62,7 @@ impl RunSummary {
 }
 
 /// Drives a Python strategy object through the synchronous risk gate.
-#[pyclass(module = "tantra._tantra")]
+#[pyclass(module = "tantra._tantra", frozen)]
 pub struct StrategyRunner {
     on_bar: Option<Py<PyAny>>,
     on_tick: Option<Py<PyAny>>,
@@ -70,7 +70,7 @@ pub struct StrategyRunner {
     on_bar_context: Option<Py<PyAny>>,
     on_tick_context: Option<Py<PyAny>>,
     /// Synchronous, non-bypassable pre-trade gate owned by this runner.
-    risk: tantra_risk::RiskEngine,
+    risk: parking_lot::Mutex<tantra_risk::RiskEngine>,
     /// The runner's SEBI algo ID (informational identity of the strategy).
     pub(crate) algo_id: String,
 }
@@ -122,7 +122,7 @@ impl StrategyRunner {
             on_order_event: optional_attr(s, "on_order_event")?,
             on_bar_context: optional_attr(s, "on_bar_context")?,
             on_tick_context: optional_attr(s, "on_tick_context")?,
-            risk: tantra_risk::RiskEngine::default(),
+            risk: parking_lot::Mutex::new(tantra_risk::RiskEngine::default()),
             algo_id: algo_id.to_owned(),
         })
     }
@@ -134,11 +134,11 @@ impl StrategyRunner {
     }
 
     /// Register a SEBI algo ID on the internal gate.
-    fn register_algo(&mut self, algo_id: &str) -> PyResult<()> {
+    fn register_algo(&self, algo_id: &str) -> PyResult<()> {
         let id = tantra_core::AlgoId::parse(algo_id)
             .map_err(|e| PyValueError::new_err(format!("invalid algo_id: {e}")))?;
         // Clock read at the FFI boundary (backtest harness audit record).
-        let _ = self.risk.register_algo_by(
+        let _ = self.risk.lock().register_algo_by(
             &tantra_risk::OperatorId::service("python-strategy-runner"),
             &id,
             chrono::Utc::now(),
@@ -147,34 +147,35 @@ impl StrategyRunner {
     }
 
     /// Trip the internal platform-wide emergency kill switch.
-    fn halt_global(&mut self, reason: &str, ts_iso: &str) -> PyResult<()> {
+    fn halt_global(&self, reason: &str, ts_iso: &str) -> PyResult<()> {
         let ts = crate::error::parse_utc(ts_iso)?;
-        self.risk.halt_global(reason, ts);
+        self.risk.lock().halt_global(reason, ts);
         Ok(())
     }
 
     /// Resume from a manual halt; refused when a limit-breach halt is in force.
-    fn resume_global(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn resume_global(&self, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = crate::risk::audit(operator, ts_iso)?;
         self.risk
+            .lock()
             .resume_global_by(&op, ts)
             .map(|_| ())
             .map_err(|e| crate::RiskRefused::new_err(format!("{e}; use resume_limit_halts")))
     }
 
-    fn set_reduce_only(&mut self, operator: &str, ts_iso: &str) -> PyResult<()> {
+    fn set_reduce_only(&self, operator: &str, ts_iso: &str) -> PyResult<()> {
         let (op, ts) = crate::risk::audit(operator, ts_iso)?;
-        let _ = self.risk.set_reduce_only_by(&op, ts);
+        let _ = self.risk.lock().set_reduce_only_by(&op, ts);
         Ok(())
     }
 
     fn is_halted(&self) -> bool {
-        self.risk.global_state().is_halted()
+        self.risk.lock().global_state().is_halted()
     }
 
     /// Set a scrip price band on the internal gate.
     fn set_price_band(
-        &mut self,
+        &self,
         instrument: &Bound<'_, InstrumentId>,
         lower: &Bound<'_, PyAny>,
         upper: &Bound<'_, PyAny>,
@@ -187,14 +188,16 @@ impl StrategyRunner {
         )
         .map_err(crate::error::conversion_err)?;
         self.risk
+            .lock()
             .set_price_band(instrument.borrow().inner.clone(), band);
         Ok(())
     }
 
     /// Gate an order through the internal risk engine (no dispatch).
-    fn check_order(&mut self, order: &Bound<'_, OrderRequest>, ts_iso: &str) -> PyResult<()> {
+    fn check_order(&self, order: &Bound<'_, OrderRequest>, ts_iso: &str) -> PyResult<()> {
         let now = crate::error::parse_utc(ts_iso)?;
         self.risk
+            .lock()
             .check_order(&order.borrow().inner, now)
             .map_err(|r| crate::error::risk_refused(&r))
     }
@@ -204,7 +207,7 @@ impl StrategyRunner {
     /// need an explicit `fill_price` (the runner has no reference price).
     #[pyo3(signature = (order, ts_iso, fill_price=None))]
     fn submit_order<'py>(
-        &mut self,
+        &self,
         py: Python<'py>,
         order: &Bound<'py, OrderRequest>,
         ts_iso: &str,
@@ -215,6 +218,7 @@ impl StrategyRunner {
 
         // 1. Synchronous pre-trade gate (non-bypassable).
         self.risk
+            .lock()
             .check_order(&core, now)
             .map_err(|r| crate::error::risk_refused(&r))?;
 
@@ -247,7 +251,7 @@ impl StrategyRunner {
             now,
             "python",
         );
-        self.risk.record_fill(&fill);
+        self.risk.lock().record_fill(&fill);
 
         // 3. Simulated acknowledgement: the paper order fills immediately.
         let ack = OrderAck::from_core(tantra_core::OrderAck::new(

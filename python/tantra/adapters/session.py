@@ -23,6 +23,8 @@ review (ROADMAP section 3.5/3.1) and is deferred.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
@@ -36,6 +38,7 @@ __all__ = [
     "SessionProvider",
     "Token",
     "TokenSession",
+    "totp_code",
 ]
 
 #: Nanoseconds in one second, matching the unix-nanosecond convention in ``_kernel``.
@@ -158,3 +161,40 @@ class TokenSession(SessionProvider):
         return f"TokenSession(token=<redacted>, expires_at={self._token.expires_at!r})"
 
     __str__ = __repr__
+
+
+def _base32_decode(secret: str) -> bytes:
+    """Decode an RFC 4648 Base32 secret (uppercase/lowercase, no padding)."""
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    cleaned = "".join(secret.upper().split())
+    bits = ""
+    for char in cleaned:
+        index = alphabet.find(char)
+        if index == -1:
+            raise ValueError("invalid Base32 character in TOTP secret")
+        bits += f"{index:05b}"
+    padding = (-len(bits)) % 8
+    bits += "0" * padding
+    return bytes(int(bits[i : i + 8], 2) for i in range(0, len(bits), 8))
+
+
+def totp_code(
+    secret: str,
+    unix_time: int | None = None,
+    digits: int = 6,
+    step_secs: int = 30,
+    *,
+    clock: Callable[[], int] | None = None,
+) -> str:
+    """Generate an RFC 6238 TOTP code from a Base32 secret."""
+    now = (
+        unix_time
+        if unix_time is not None
+        else (clock() if clock is not None else int(time.time()))
+    )
+    key = _base32_decode(secret)
+    counter = (now // step_secs).to_bytes(8, "big")
+    mac = hmac.new(key, counter, hashlib.sha1).digest()
+    offset = mac[-1] & 0x0F
+    binary = int.from_bytes(mac[offset : offset + 4], "big") & 0x7FFFFFFF
+    return str(binary % (10**digits)).zfill(digits)

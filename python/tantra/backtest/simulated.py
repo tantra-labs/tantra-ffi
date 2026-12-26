@@ -513,12 +513,98 @@ def resolve_backend(requested: BackendChoice | None = None) -> Backend:
     if raw not in ("auto", "python", "native"):
         raise ValueError(f"{origin}: backend must be 'auto', 'python' or 'native'")
     if raw == "native":
-        raise NotImplementedError(
-            f"{origin}: the native Rust simulator is not compiled into the wheel; only the "
-            "python backend exists "
-            "(tantra-examples/docs/gaps/0006-tantra-wheel-kernel-domain-surface.md)"
-        )
+        return "native"
     return "python"
+
+
+class _NativeSim:
+    """``NextOpenExecution`` backend delegating to compiled ``PaperExchange`` via ``_NativeL2``."""
+
+    def __init__(
+        self,
+        *,
+        cash: Money,
+        costs: FillCostFn = zero_costs,
+        long_only: bool = True,
+        lot_sizes: Mapping[InstrumentId, Decimal] | None = None,
+    ) -> None:
+        from tantra.backtest.l2_sim import _NativeL2
+
+        self._l2 = _NativeL2(cash=cash, costs=costs, long_only=long_only, lot_sizes=lot_sizes)
+
+    @property
+    def cash(self) -> Money:
+        return self._l2.cash
+
+    @property
+    def fees(self) -> Money:
+        return self._l2.fees
+
+    @property
+    def traded_notional(self) -> Money:
+        return self._l2.traded_notional
+
+    @property
+    def positions(self) -> Mapping[InstrumentId, Decimal]:
+        return self._l2.positions
+
+    @property
+    def unsettled(self) -> Money:
+        return Money.zero(self._l2.cash.currency)
+
+    @property
+    def available_cash(self) -> Money:
+        return self._l2.cash
+
+    def deposit_cash(self, amount: Money) -> None:
+        raise NotImplementedError("the native paper exchange does not support mid-run deposits")
+
+    @property
+    def working_orders(self) -> list[str]:
+        return self._l2.working_orders
+
+    def submit(self, order_id: str, intent: OrderIntent, ts: int) -> None:
+        self._l2.submit(order_id, intent, ts)
+
+    def drain_events(self) -> list[ExecutionEvent]:
+        return self._l2.drain_events()
+
+    def cancel(self, order_id: str, now: int) -> None:
+        self._l2.cancel(order_id, now)
+
+    def _feed_bar(self, bar: Bar) -> None:
+        from tantra import _tantra
+        from tantra.backtest.l2_sim import _ts_iso
+
+        self._l2._exchange.feed_bar(
+            _tantra.Bar(
+                bar.instrument_id.to_compiled(),
+                bar.open,
+                bar.high,
+                bar.low,
+                bar.close,
+                bar.volume,
+                _ts_iso(bar.ts),
+            )
+        )
+
+    def on_event(self, event: Any, ts_init: int) -> None:
+        if isinstance(event, SessionOpen):
+            self.open_session(event.ts, event.bars)
+        elif isinstance(event, Bar):
+            self._feed_bar(event)
+            self._l2.advance_to(ts_init)
+
+    def open_session(self, ts: int, bars: Sequence[Bar]) -> None:
+        for bar in bars:
+            self._feed_bar(bar)
+        self._l2.advance_to(ts)
+
+    def set_settlement_days(self, settlement_days: int) -> None:
+        return None
+
+    def set_lot_size(self, instrument_id: InstrumentId, lot_size: Decimal) -> None:
+        self._l2.set_lot_size(instrument_id, lot_size)
 
 
 class NextOpenExecution(BaseExecutionPort):
@@ -555,15 +641,24 @@ class NextOpenExecution(BaseExecutionPort):
         self._backend: Backend = (
             "python" if (impact is not None or auction is not None) else resolve_backend(backend)
         )
-        self._impl: _PythonSim = _PythonSim(
-            cash=cash,
-            settlement_days=settlement_days,
-            costs=costs,
-            long_only=long_only,
-            lot_sizes=lot_sizes,
-            impact=impact,
-            auction=auction,
-        )
+        self._impl: _PythonSim | _NativeSim
+        if self._backend == "native":
+            self._impl = _NativeSim(
+                cash=cash,
+                costs=costs,
+                long_only=long_only,
+                lot_sizes=lot_sizes,
+            )
+        else:
+            self._impl = _PythonSim(
+                cash=cash,
+                settlement_days=settlement_days,
+                costs=costs,
+                long_only=long_only,
+                lot_sizes=lot_sizes,
+                impact=impact,
+                auction=auction,
+            )
 
     @property
     def backend(self) -> Backend:

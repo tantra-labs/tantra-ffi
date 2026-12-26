@@ -239,6 +239,48 @@
     ]
   },
   {
+    "name": "freeze_limit_exceeded_refused",
+    "limits": {
+      "freeze_limits": {
+        "NSE:RELIANCE": "15"
+      }
+    },
+    "setup": [
+      {
+        "op": "register_algo",
+        "algo_id": "algo-1"
+      }
+    ],
+    "order": {
+      "symbol": "NSE:RELIANCE",
+      "side": "BUY",
+      "limit_price": "2450.00",
+      "algo_id": "algo-1"
+    },
+    "orders": [
+      {
+        "quantity": "10",
+        "offset_s": 0
+      },
+      {
+        "quantity": "20",
+        "offset_s": 1
+      }
+    ],
+    "results": [
+      {
+        "approved": true,
+        "rule": null,
+        "ts": "2026-11-05T09:30:00+05:30"
+      },
+      {
+        "approved": false,
+        "rule": "freeze_limit_exceeded",
+        "ts": "2026-11-05T09:30:01+05:30"
+      }
+    ]
+  },
+  {
     "name": "otr_breaker_trips_without_fills",
     "limits": {},
     "setup": [

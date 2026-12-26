@@ -9,7 +9,7 @@ members = [
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-license = "AGPL-3.0"
+license = "AGPL-3.0-or-later"
 repository = "https://github.com/tantra-labs/tantra-ffi"
 
 [workspace.dependencies]
@@ -43,10 +43,10 @@ uuid = { version = "1", features = ["v4", "v5", "serde"] }
 # Diagnostics.
 thiserror = "1"
 tracing = "0.1"
+parking_lot = "0.12"
 
-# Python FFI (ABI3 = one wheel for CPython 3.10+; `auto-initialize` lets the
-# `cargo test` harness spin up an embedded interpreter).
-pyo3 = { version = "0.30", features = ["abi3-py310", "auto-initialize"] }
+# Python FFI (ABI3 = one wheel for CPython 3.10+; `auto-initialize` is dev/test-only).
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
 
 # Apache Arrow zero-copy memory bridge (C Data Interface / PyCapsule protocol).
 arrow = { version = "53", default-features = false, features = ["ffi"] }

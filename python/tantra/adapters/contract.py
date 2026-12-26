@@ -215,7 +215,7 @@ def _methods_of(protocol: type) -> list[str]:
     ]
 
 
-def _args_for(method: str, probe: _Probe) -> tuple[tuple, dict]:
+def _args_for(method: str, probe: _Probe) -> tuple[tuple[Any, ...], dict[str, Any]]:
     """Probe arguments for a method, chosen so a refusal must precede any state lookup."""
     if method in {"quote", "depth"}:
         return (probe.instrument_id,), {}
@@ -354,8 +354,8 @@ async def _verify_capability_refusals(adapter: Adapter, probe: _Probe) -> None:
 
             def refuse_capability(  # mirror accommodation (gap 0006)
                 method: str = method,
-                args: tuple = args,
-                kwargs: dict = kwargs,
+                args: tuple[Any, ...] = args,
+                kwargs: dict[str, Any] = kwargs,
             ) -> Any:
                 return getattr(adapter, method)(*args, **kwargs)
 
@@ -501,7 +501,7 @@ async def _verify_stream(adapter: Any, probe: _Probe) -> None:
         _expect_kind(f"a streamed event [{index}]", event, *_STREAM_TYPES)
 
 
-def _identity(report: OrderReport) -> tuple:
+def _identity(report: OrderReport) -> tuple[Any, ...]:
     """The fields that define an order's identity and state.
 
     Excludes timestamps and prices, which legitimately move between two reads of a live

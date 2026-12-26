@@ -56,7 +56,7 @@ fn register_and_check() {
         let m = module(py)?;
         let risk = risk_engine(&m)?;
 
-        risk.call_method1("register_algo", ("momentum-alpha-v1",))?;
+        risk.call_method1("register_algo", ("momentum-alpha-v1", "op", TS))?;
 
         let order = limit_order(py, &m, "2450.75")?;
         risk.call_method1("check_order", (order, TS))?;
@@ -100,7 +100,7 @@ fn halt_blocks() {
         let m = module(py)?;
         let risk = risk_engine(&m)?;
 
-        risk.call_method1("register_algo", ("momentum-alpha-v1",))?;
+        risk.call_method1("register_algo", ("momentum-alpha-v1", "op", TS))?;
         risk.call_method1("halt_global", ("drill", TS))?;
 
         let halted: bool = risk.call_method0("is_halted")?.extract()?;
@@ -126,7 +126,7 @@ fn price_band() {
         let m = module(py)?;
         let risk = risk_engine(&m)?;
 
-        risk.call_method1("register_algo", ("momentum-alpha-v1",))?;
+        risk.call_method1("register_algo", ("momentum-alpha-v1", "op", TS))?;
         let inst = m.getattr("InstrumentId")?.call1(("NSE", "RELIANCE"))?;
         risk.call_method1("set_price_band", (inst, "2400", "2500", "2450"))?;
 
@@ -151,7 +151,7 @@ fn decision_gate() {
     Python::attach(|py| -> PyResult<()> {
         let m = module(py)?;
         let risk = risk_engine(&m)?;
-        risk.call_method1("register_algo", ("momentum-alpha-v1",))?;
+        risk.call_method1("register_algo", ("momentum-alpha-v1", "op", TS))?;
 
         // `hold` decisions always pass the gate.
         risk.call_method1(
