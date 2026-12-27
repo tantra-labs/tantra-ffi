@@ -36,6 +36,7 @@ pub mod position;
 pub mod research;
 pub mod risk;
 pub mod runner;
+pub mod trade_plan;
 pub mod types;
 
 use pyo3::create_exception;
@@ -115,6 +116,7 @@ pub fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     options::init(m)?;
     indicators::init(m)?;
     position::init(m)?;
+    trade_plan::init(m)?;
     Ok(())
 }
 

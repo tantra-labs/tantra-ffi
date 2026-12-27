@@ -12,6 +12,7 @@ from typing import Any, Literal, TypedDict
 
 AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
+BreakevenTrigger = Any
 BuildupPhaseDto = Literal["long_buildup", "short_buildup", "short_covering", "long_unwinding", "neutral"]
 Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
 DerivativesSource = Literal["lakehouse", "live_buffer"]
@@ -30,6 +31,7 @@ LoopExpiryHorizon = Literal["day", "weekly", "monthly", "commodity_cycle"]
 LoopSessionPreset = Literal["nse_equity_fno", "nse_sep2025_expiry", "mcx_commodity", "fx_session", "daily_monthly", "weekly_quarter", "monthly_year"]
 LoopStopPolicyMode = Literal["tight_center_line", "band_outer_edge", "outer_atr_buffer", "percentile_shield", "fixed_horizon", "partial_and_trail", "time_stop"]
 LoopTimeframe = Literal["1m", "5m", "15m", "1h", "1d"]
+MaKind = Literal["sma", "ema"]
 MarkerKindDto = Literal["breakout", "reversal", "retest", "stop_line", "sweep", "sweep_saved", "target_hit", "elephant_bar"]
 MarkerSideDto = Literal["buy", "sell"]
 MarkovState = Literal["short_positive", "medium_positive", "long_positive", "short_negative", "medium_negative", "long_negative"]
@@ -39,6 +41,8 @@ OrderSide = Literal["BUY", "SELL"]
 OrderStatus = Literal["pending_new", "new", "partially_filled", "filled", "cancelled", "rejected", "expired"]
 OrderType = Any
 OutlierStatus = Literal["within_boundary", "upside_outlier", "downside_outlier"]
+PatternKind = Literal["flag", "pennant", "triangle_ascending", "triangle_descending", "triangle_symmetric", "rectangle", "darvas_box", "double_top", "double_bottom", "head_and_shoulders", "inverse_head_and_shoulders", "wedge", "cup_and_handle", "vcp", "multi_bar_candlestick"]
+PatternStage = Literal["forming_armed", "breakout_confirmed"]
 PeriodScheduleKind = Literal["weekly_expiry", "week_plus_one", "monthly_expiry", "calendar_weekly", "calendar_monthly", "front_month_cycle", "mcx_expiry_cycle", "daily"]
 PositionSide = Literal["LONG", "SHORT"]
 Price = str
@@ -49,6 +53,7 @@ ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
 RiskRefusal = Any
 RiskStrictness = Literal["fail_closed", "permissive"]
 RollBasisMode = Literal["gross_spot", "include_roll_basis", "net_after_spread_and_costs"]
+SignalDirection = Literal["bullish", "bearish", "neutral"]
 SignalDirectionDto = Literal["long", "short"]
 SmartOiSideDto = Literal["resistance", "support"]
 SpotSource = Literal["latest_quote", "last_bar_close", "median_strike_anchor"]
@@ -59,7 +64,9 @@ StudyEventKind = Literal["buyback", "earnings", "macro", "fno_rebalance"]
 SubCycleKind = Literal["current", "plus_one"]
 SuitabilityReasonCode = Literal["insufficient_capital", "margin_exceeds_capital", "lot_cost_exceeds_capital", "fee_drag_excessive", "max_loss_exceeds_budget", "breakeven_beyond_expected_move", "theta_decay_excessive", "illiquid_contract", "undefined_risk", "reference_data_unavailable"]
 TimeInForce = Literal["DAY", "IOC", "GTC"]
+Timeframe = Literal["m1", "m5", "m15", "m30", "h1", "h2", "h4", "d1", "w1", "month1"]
 TradingState = Literal["active", "reducing", "halted"]
+TrailRule = Any
 VolatilityRegime = Literal["low", "normal", "elevated"]
 
 
@@ -144,6 +151,23 @@ class CatalogInstrumentEntry(TypedDict, total=False):
     lot_size: str
     symbol: str
     tick_size: str
+
+
+class ChartPattern(TypedDict, total=False):
+    """A validated chart pattern with consistent breakout geometry."""
+
+    armed_at: str
+    breakout_level: str
+    confirmed_at: str | None
+    direction: SignalDirection
+    formed_from: str
+    invalidation_level: str
+    kind: PatternKind
+    measured_target: str | None
+    pivots: list[PatternPivot]
+    quality: int
+    stage: PatternStage
+    timeframe: Timeframe
 
 
 class ChartPointDto(TypedDict, total=False):
@@ -1280,6 +1304,14 @@ class PatchChatThreadRequest(TypedDict, total=False):
     title: str | None
 
 
+class PatternPivot(TypedDict, total=False):
+    """A single swing pivot used to describe a pattern's geometry."""
+
+    bar_ts: str
+    kind: str
+    price: str
+
+
 class PenetrationDistributionDto(TypedDict, total=False):
     """Empirical excursion percentiles beyond zone outer edges (expressed in ATR units)."""
 
@@ -1305,6 +1337,14 @@ class PeriodPoint(TypedDict, total=False):
     regime_label: str
     return_pct: str
     start_date: str
+
+
+class PlannedTarget(TypedDict, total=False):
+    """A single scale-out target in a [`TradePlan`]."""
+
+    price: str
+    qty: str
+    reason: str
 
 
 class PolarityStats(TypedDict, total=False):
@@ -1986,6 +2026,14 @@ class SweepKpiDeltaDto(TypedDict, total=False):
     win_rate_pct_delta: str
 
 
+class TimeStop(TypedDict, total=False):
+    """Time-stop configuration: exit if the trade has not reached `min_progress_r` within `bars` bars of `timeframe`."""
+
+    bars: int
+    min_progress_r: str
+    timeframe: Timeframe
+
+
 class TraceContext(TypedDict, total=False):
     """Zero-dependency W3C trace context carrier."""
 
@@ -2027,6 +2075,41 @@ class TradeConnectorRayDto(TypedDict, total=False):
     to_price: str
 
 
+class TradePlan(TypedDict, total=False):
+    """A fully-quantized, risk-sized trade plan."""
+
+    entry: str
+    initial_stop: str
+    instrument: InstrumentId
+    quantity: str
+    rationale: str
+    reward_risk: str
+    risk_at_stake: Money
+    risk_per_unit: str
+    side: OrderSide
+    spec_version: int
+    targets: list[PlannedTarget]
+    trail: TrailSpec
+
+
+class TradePlanPreviewRequest(TypedDict, total=False):
+    """`POST /api/v2/trade-plan` request body."""
+
+    capital: str
+    overrides: Any
+    preset: str
+    risk_pct: str | None
+    symbol: InstrumentId
+    use_pattern: bool | None
+
+
+class TradePlanPreviewResponse(TypedDict, total=False):
+    """`POST /api/v2/trade-plan` response body."""
+
+    pattern: Any
+    plan: TradePlan
+
+
 class TradingStateChange(TypedDict, total=False):
     """`PUT /trading-state` response: the state now in force and the one it replaced."""
 
@@ -2046,6 +2129,15 @@ class TradingStateResponse(TypedDict, total=False):
     """`GET /trading-state` response: the operator trading state the write routes evaluate against."""
 
     state: TradingState
+
+
+class TrailSpec(TypedDict, total=False):
+    """Full trailing-stop configuration carried into a [`TradePlan`]."""
+
+    activation_after_r: str
+    breakeven_after: Any
+    rule: TrailRule
+    time_stop: Any
 
 
 class UniverseDetailResponse(TypedDict, total=False):

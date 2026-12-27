@@ -9,12 +9,12 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 
 | # | Title | Target Scope | Status |
 |---|-------|--------------|--------|
-| [0004](0004-trade-planner-bindings.md) | Trade Planner Python Bindings (`tantra.trade_plan`) | `tantra-ffi` | Proposed — root plan `docs/plans/0008` |
 
 ## Implemented Plans
 
 | # | Title | Target Scope | Implemented In |
 |---|-------|--------------|----------------|
+| 0004 | Trade Planner Python Bindings (`tantra.trade_plan`) | `tantra-ffi-py`, `tantra-ffi-codegen`, `python/tantra/trade_plan.py` | Implemented 2026-12-27 (root plan 0027 step 34): `PyTradeManager`, `list_trade_plan_presets`, `trade_plan_preset_json`, `plan_trade_json`, `analyze_chart_patterns_json`, `_tantra.pyi` stub sync, `python/tantra/trade_plan.py`, `test_trade_plan_parity.py` + `test_stub_matches_native.py` (6/6), `maturin develop --profile prod`. |
 | 0005 | tantra-ffi design review (2026-11): native-first bindings, parity vectors, typed errors & wheel release matrix | `tantra-ffi` | Retired 2026-12-26 (root plan 0027 step 27): gaps 0003–0011 closed in Steps 22–26; R1/R2/R3 covered by Step 24 & root plan 0026; R4 (`tantra.time` + `Option<&str>` `ts_iso`) filed as gap `0017`. |
 | 0001 | Python-First Quant Engine Bridge Policy | `tantra-ffi` | Adopted standing policy in commit `c7bc420` |
 | 0002 | Tantra Wheel Domain-Harness Surfaces — `tantra.portfolio`, `tantra.risk`, `tantra.options`, `tantra.metrics`, `tantra.calendar` (T13 Thrust A) | `python/tantra/` + `tantra-examples` consumers | 2026-11-16: wheel surfaces + tests in `9b354d5`/`3d5a1ac`/`f210c8a` (ffi); consumers retargeted + `_kernel` domain modules deleted in `25cb5df`/`1acabfb` (examples) |

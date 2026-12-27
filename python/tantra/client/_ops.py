@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "6847c2305869ce8cf82eccbbb0dc93fd659e73a9cf43e9b520564b3cff3d8971"
+OPENAPI_SHA256: str = "8429d702fd6b33fff22fecb43f826e3b50bea1b7c49ae74661517ec11fc8b4c5"
 
 
 class OperationSpec(TypedDict):
@@ -128,6 +128,7 @@ CREATE_TRADE_JOURNAL_NOTE: OperationSpec = {"id": "createTradeJournalNote", "met
 GET_TRADE_JOURNAL_OVERVIEW: OperationSpec = {"id": "getTradeJournalOverview", "method": "GET", "path": "/trade-journal/overview"}
 LIST_TRADE_JOURNAL_TRADES: OperationSpec = {"id": "listTradeJournalTrades", "method": "GET", "path": "/trade-journal/trades"}
 PATCH_TRADE_JOURNAL_TRADE: OperationSpec = {"id": "patchTradeJournalTrade", "method": "PATCH", "path": "/trade-journal/trades/{id}"}
+POST_TRADE_PLAN: OperationSpec = {"id": "postTradePlan", "method": "POST", "path": "/trade-plan"}
 GET_TRADING_STATE: OperationSpec = {"id": "getTradingState", "method": "GET", "path": "/trading-state"}
 PUT_TRADING_STATE: OperationSpec = {"id": "putTradingState", "method": "PUT", "path": "/trading-state"}
 GET_UNIVERSES: OperationSpec = {"id": "getUniverses", "method": "GET", "path": "/universes"}
@@ -245,6 +246,7 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     GET_TRADE_JOURNAL_OVERVIEW,
     LIST_TRADE_JOURNAL_TRADES,
     PATCH_TRADE_JOURNAL_TRADE,
+    POST_TRADE_PLAN,
     GET_TRADING_STATE,
     PUT_TRADING_STATE,
     GET_UNIVERSES,
