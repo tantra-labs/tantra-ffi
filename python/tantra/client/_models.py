@@ -22,7 +22,7 @@ Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
 DeliveryMode = Literal["live", "hourly_digest", "daily_digest", "eod_summary"]
 DerivativesSource = Literal["lakehouse", "live_buffer"]
 EdgeTrigger = Literal["enter", "exit", "both", "level"]
-ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "bad_gateway"]
+ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "session_held_by_other", "bad_gateway"]
 Exchange = Literal["NSE", "BSE", "NFO", "MCX", "CDS"]
 FuturesCycleRegimeDto = Literal["range_bound_option_sell", "sustained_accumulation", "sustained_distribution"]
 HedgeLegSideDto = Literal["buy", "sell"]
@@ -1700,6 +1700,15 @@ class ResponseEnvelope(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_SessionStatusDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_TradingStateChange(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -1882,6 +1891,18 @@ class SeriesFillDto(TypedDict, total=False):
     lower_series: str
     opacity: str
     upper_series: str
+
+
+class SessionStatusDto(TypedDict, total=False):
+    """Status of the single-session broker lease and outbound egress verification."""
+
+    active: bool
+    egress_ok: bool
+    epoch: int | None
+    held_by_other: bool
+    holder: str | None
+    state: str
+    ticker_state: str
 
 
 class SideStreakStats(TypedDict, total=False):

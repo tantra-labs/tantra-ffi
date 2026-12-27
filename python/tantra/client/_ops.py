@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "ad2655e07e0aefa7aa38ccf9f441ab6a8d80473cc94c08c443ccdd43b61d8d49"
+OPENAPI_SHA256: str = "b079b676afa90fe31f07049804220a68a9393d0e8e1aaf57a7416cc3e17db03b"
 
 
 class OperationSpec(TypedDict):
@@ -107,6 +107,7 @@ POST_RESEARCH_DOSSIERS: OperationSpec = {"id": "postResearchDossiers", "method":
 GET_RESEARCH_DOSSIERS_BY_ID: OperationSpec = {"id": "getResearchDossiersById", "method": "GET", "path": "/research/dossiers/{id}"}
 POST_RESEARCH_DOSSIERS_BY_ID_VERIFY: OperationSpec = {"id": "postResearchDossiersByIdVerify", "method": "POST", "path": "/research/dossiers/{id}/verify"}
 GET_SCREENER_SCANS: OperationSpec = {"id": "getScreenerScans", "method": "GET", "path": "/screener/scans"}
+GET_SESSION_STATUS: OperationSpec = {"id": "getSessionStatus", "method": "GET", "path": "/session"}
 GET_STRATEGIES: OperationSpec = {"id": "getStrategies", "method": "GET", "path": "/strategies"}
 POST_STRATEGIES: OperationSpec = {"id": "postStrategies", "method": "POST", "path": "/strategies"}
 POST_VERIFY_STRATEGY: OperationSpec = {"id": "postVerifyStrategy", "method": "POST", "path": "/strategies/verify"}
@@ -236,6 +237,7 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     GET_RESEARCH_DOSSIERS_BY_ID,
     POST_RESEARCH_DOSSIERS_BY_ID_VERIFY,
     GET_SCREENER_SCANS,
+    GET_SESSION_STATUS,
     GET_STRATEGIES,
     POST_STRATEGIES,
     POST_VERIFY_STRATEGY,
