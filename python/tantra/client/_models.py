@@ -31,10 +31,10 @@ HintSeverityDto = Literal["info", "positive", "warning", "critical"]
 InstrumentKind = Literal["equity", "etf", "bond", "ipo", "future", "option", "fx", "index", "mutual_fund", "other"]
 LayoutDocument = Any
 LegValueProvenance = Literal["quoted", "derived", "modelled"]
-LoopEntryTriggerMode = Literal["auto", "zone_touch_close", "rejection_wick", "orb_breakout"]
+LoopEntryTriggerMode = Literal["auto", "zone_touch_close", "rejection_wick", "orb_breakout", "mammoth_footprint"]
 LoopExpiryHorizon = Literal["day", "weekly", "monthly", "commodity_cycle"]
 LoopSessionPreset = Literal["nse_equity_fno", "nse_sep2025_expiry", "mcx_commodity", "fx_session", "daily_monthly", "weekly_quarter", "monthly_year"]
-LoopStopPolicyMode = Literal["tight_center_line", "band_outer_edge", "outer_atr_buffer", "percentile_shield", "fixed_horizon", "partial_and_trail", "time_stop"]
+LoopStopPolicyMode = Literal["tight_center_line", "band_outer_edge", "outer_atr_buffer", "percentile_shield", "fixed_horizon", "partial_and_trail", "time_stop", "sweep_shield"]
 LoopTimeframe = Literal["1m", "5m", "15m", "1h", "1d"]
 MaKind = Literal["sma", "ema"]
 MarkerKindDto = Literal["breakout", "reversal", "retest", "stop_line", "sweep", "sweep_saved", "target_hit", "elephant_bar"]
@@ -64,6 +64,7 @@ SignalDirection = Literal["bullish", "bearish", "neutral"]
 SignalDirectionDto = Literal["long", "short"]
 SmartOiSideDto = Literal["resistance", "support"]
 SpotSource = Literal["latest_quote", "last_bar_close", "median_strike_anchor"]
+StopInvalidationMode = Any
 StopKindDto = Literal["initial", "trailing", "breakeven", "target"]
 StreakDirection = Literal["positive", "negative"]
 StudyAssetClass = Literal["index", "fno_stock", "etf", "equity", "forex", "commodity"]
@@ -1402,6 +1403,21 @@ class OverlaySceneDto(TypedDict, total=False):
     timeframe: str
 
 
+class PartialLadderSpec(TypedDict, total=False):
+    """Multi-tranche entry and exit ladder specification."""
+
+    entry_tranches: list[PartialTranche]
+    exit_tranches: list[PartialTranche]
+
+
+class PartialTranche(TypedDict, total=False):
+    """A single entry or exit tranche in a partial execution ladder."""
+
+    allocation_fraction: str
+    label: str
+    r_multiple: str | None
+
+
 class PatchChatThreadRequest(TypedDict, total=False):
     """Request body for `PATCH /api/v2/chat/threads/:id`."""
 
@@ -1935,6 +1951,7 @@ class StrategyLoopRequest(TypedDict, total=False):
     lot_size: str | None
     max_chart_bars: int | None
     min_opposing_rr: str | None
+    partial_ladder: Any
     partial_r: str | None
     roll_basis_mode: RollBasisMode
     runner_r: str | None
@@ -1943,8 +1960,10 @@ class StrategyLoopRequest(TypedDict, total=False):
     sl_buffer_atr: str | None
     spread_slippage_bps: str | None
     start_date: str
+    stop_invalidation_mode: Any
     stop_policy_mode: LoopStopPolicyMode
     strategy_id: str
+    sweep_probation_bars: int | None
     target_r: str | None
     tick_size: str | None
     time_stop_bars: int | None
