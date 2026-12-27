@@ -17,6 +17,7 @@ AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
 BreakevenTrigger = Any
 BuildupPhaseDto = Literal["long_buildup", "short_buildup", "short_covering", "long_unwinding", "neutral"]
+ColorSpecDto = str
 Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
 DeliveryMode = Literal["live", "hourly_digest", "daily_digest", "eod_summary"]
 DerivativesSource = Literal["lakehouse", "live_buffer"]
@@ -38,6 +39,8 @@ LoopStopPolicyMode = Literal["tight_center_line", "band_outer_edge", "outer_atr_
 LoopTimeframe = Literal["1m", "5m", "15m", "1h", "1d"]
 MaKind = Literal["sma", "ema"]
 MarkerKindDto = Literal["breakout", "reversal", "retest", "stop_line", "sweep", "sweep_saved", "target_hit", "elephant_bar"]
+MarkerLocationDto = Literal["above_bar", "below_bar", "price"]
+MarkerShapeDto = Literal["arrow_up", "arrow_down", "circle", "cross", "diamond", "triangle_up", "triangle_down", "label"]
 MarkerSideDto = Literal["buy", "sell"]
 MarkovState = Literal["short_positive", "medium_positive", "long_positive", "short_negative", "medium_negative", "long_negative"]
 NotificationChannel = Any
@@ -50,6 +53,7 @@ OutlierStatus = Literal["within_boundary", "upside_outlier", "downside_outlier"]
 PatternKind = Literal["flag", "pennant", "triangle_ascending", "triangle_descending", "triangle_symmetric", "rectangle", "darvas_box", "double_top", "double_bottom", "head_and_shoulders", "inverse_head_and_shoulders", "wedge", "cup_and_handle", "vcp", "multi_bar_candlestick"]
 PatternStage = Literal["forming_armed", "breakout_confirmed"]
 PeriodScheduleKind = Literal["weekly_expiry", "week_plus_one", "monthly_expiry", "calendar_weekly", "calendar_monthly", "front_month_cycle", "mcx_expiry_cycle", "daily"]
+PlotStyleDto = Literal["line", "line_br", "step", "histogram", "column", "area", "circles"]
 PositionSide = Literal["LONG", "SHORT"]
 Price = str
 PriceType = Literal["last", "bid", "ask", "open", "high", "low"]
@@ -71,6 +75,7 @@ StudyAssetClass = Literal["index", "fno_stock", "etf", "equity", "forex", "commo
 StudyEventKind = Literal["buyback", "earnings", "macro", "fno_rebalance"]
 SubCycleKind = Literal["current", "plus_one"]
 SuitabilityReasonCode = Literal["insufficient_capital", "margin_exceeds_capital", "lot_cost_exceeds_capital", "fee_drag_excessive", "max_loss_exceeds_budget", "breakeven_beyond_expected_move", "theta_decay_excessive", "illiquid_contract", "undefined_risk", "reference_data_unavailable"]
+TablePositionDto = Literal["top_left", "top_right", "bottom_left", "bottom_right"]
 TimeInForce = Literal["DAY", "IOC", "GTC"]
 Timeframe = Literal["m1", "m5", "m15", "m30", "h1", "h2", "h4", "d1", "w1", "month1"]
 TradingState = Literal["active", "reducing", "halted"]
@@ -170,6 +175,15 @@ class AssetClassCatalogGroup(TypedDict, total=False):
     schedules: list[ScheduleOption]
 
 
+class BackgroundSpanDto(TypedDict, total=False):
+    """Vertical background highlight span (`bgcolor` primitive)."""
+
+    color: ColorSpecDto
+    opacity: str
+    x0: str
+    x1: str
+
+
 class BacktestEquityPoint(TypedDict, total=False):
     """One daily point of a backtest equity curve."""
 
@@ -218,6 +232,16 @@ class BacktestRebalanceDto(TypedDict, total=False):
     sells_value: str
 
 
+class BarColorOverrideDto(TypedDict, total=False):
+    """Per-bar candlestick color override (`barcolor` primitive)."""
+
+    bar_index: int
+    body: Any
+    border: Any
+    priority: int
+    wick: Any
+
+
 class CatalogInstrumentEntry(TypedDict, total=False):
     """Single instrument entry returned in the `Experimental-Analysis` catalog."""
 
@@ -258,8 +282,14 @@ class ChartPointDto(TypedDict, total=False):
 class ChartSeriesDto(TypedDict, total=False):
     """Named technical indicator series aligned with chart bars."""
 
+    color: Any
+    dashed: bool | None
+    line_width: int | None
     name: str
+    pane_id: str | None
+    point_colors: list[Any]
     points: list[ChartPointDto]
+    style: Any
 
 
 class ChatThreadDetailDto(TypedDict, total=False):
@@ -991,6 +1021,27 @@ class HintMetricDto(TypedDict, total=False):
     value: str
 
 
+class HudTableCellDto(TypedDict, total=False):
+    """Single cell inside a [`HudTableRowDto`]."""
+
+    bg_color: Any
+    color: Any
+    text: str
+
+
+class HudTableDto(TypedDict, total=False):
+    """On-chart summary HUD table (`table.new` primitive)."""
+
+    position: TablePositionDto
+    rows: list[HudTableRowDto]
+
+
+class HudTableRowDto(TypedDict, total=False):
+    """Single row inside a [`HudTableDto`]."""
+
+    cells: list[HudTableCellDto]
+
+
 class Instrument(TypedDict, total=False):
     """The reference-data read model (`GET /instruments`)."""
 
@@ -1390,7 +1441,10 @@ class OverlaySceneDto(TypedDict, total=False):
     """Unified 6-layer interactive overlay scene shared across REST, Web, TUI, and CLI."""
 
     bands: list[ZoneBandDto]
+    bar_colors: list[BarColorOverrideDto]
+    bg_spans: list[BackgroundSpanDto]
     connectors: list[TradeConnectorRayDto]
+    fills: list[SeriesFillDto]
     hedges: list[HedgeLevelOverlayDto]
     hints: list[HintAnnotationDto]
     indicators: list[ChartSeriesDto]
@@ -1400,6 +1454,7 @@ class OverlaySceneDto(TypedDict, total=False):
     stops: list[StopLineDto]
     strategy_id: str
     symbol: str
+    tables: list[HudTableDto]
     timeframe: str
 
 
@@ -1819,6 +1874,16 @@ class SectorBuildupSummaryDto(TypedDict, total=False):
     short_covering: int
 
 
+class SeriesFillDto(TypedDict, total=False):
+    """Shaded fill between two named indicator series (`fill` primitive)."""
+
+    color_down: Any
+    color_up: ColorSpecDto
+    lower_series: str
+    opacity: str
+    upper_series: str
+
+
 class SideStreakStats(TypedDict, total=False):
     """Descriptive distribution stats for one streak polarity side."""
 
@@ -1831,10 +1896,14 @@ class SideStreakStats(TypedDict, total=False):
 class SignalMarkerDto(TypedDict, total=False):
     """Signal marker anchored at a bar index and exact price."""
 
+    color: Any
     index: int
     kind: MarkerKindDto
+    location: Any
     price: str
+    shape: Any
     side: MarkerSideDto
+    text: str | None
 
 
 class SmartOiBreakoutDto(TypedDict, total=False):
