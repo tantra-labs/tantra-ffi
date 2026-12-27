@@ -715,6 +715,28 @@ class FuturesCycleDto(TypedDict, total=False):
     sessions_evaluated: int
 
 
+class FuturesHeatmapEntryDto(TypedDict, total=False):
+    """One underlying's latest futures buildup entry in `GET /api/v2/futures/heatmap`."""
+
+    annualized_carry_pct: str | None
+    basis: str | None
+    oi: str
+    oi_change: str
+    price_change_pct: str | None
+    regime: str
+    sector: str | None
+    trade_date: str
+    underlying: str
+
+
+class FuturesHeatmapResponse(TypedDict, total=False):
+    """Response of `GET /api/v2/futures/heatmap`."""
+
+    as_of: str | None
+    entries: list[FuturesHeatmapEntryDto]
+    sectors: list[SectorBuildupSummaryDto]
+
+
 class FuturesSessionDto(TypedDict, total=False):
     """One continuous near-month futures session."""
 
@@ -1603,6 +1625,8 @@ class ScreenerQuery(TypedDict, total=False):
     cursor: str | None
     filters: str | None
     limit: int | None
+    sort_by: str | None
+    sort_dir: str | None
     tf: str | None
     universe: str | None
 
@@ -1620,6 +1644,17 @@ class ScreenerResultRow(TypedDict, total=False):
 
     instrument_id: InstrumentId
     metrics: dict[str, Any]
+
+
+class SectorBuildupSummaryDto(TypedDict, total=False):
+    """Per-sector buildup count summary in `GET /api/v2/futures/heatmap`."""
+
+    count: int
+    long_buildup: int
+    long_unwinding: int
+    sector: str
+    short_buildup: int
+    short_covering: int
 
 
 class SideStreakStats(TypedDict, total=False):
