@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "ebc1dae73b94ae2a7c75516ff3e9f5decb5bd68b7bfdda53dc64b47c61304e3a"
+OPENAPI_SHA256: str = "de228738baeb96215c73366b6d9b11888fbc6c51494232f3b42b6a00a2f443b5"
 
 
 class OperationSpec(TypedDict):

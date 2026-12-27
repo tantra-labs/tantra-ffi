@@ -88,16 +88,31 @@ class AssetClassCatalogGroup(TypedDict, total=False):
 class BacktestEquityPoint(TypedDict, total=False):
     """One daily point of a backtest equity curve."""
 
+    cash: str | None
     date: str
     equity: str
+    invested: str | None
+
+
+class BacktestHoldingDto(TypedDict, total=False):
+    """Holding snapshot at the end of a backtest."""
+
+    avg_price: str
+    instrument: InstrumentId
+    market_value: str
+    quantity: str
 
 
 class BacktestMetrics(TypedDict, total=False):
     """Headline performance numbers for a completed backtest."""
 
     equity_curve: list[BacktestEquityPoint]
+    final_holdings: list[BacktestHoldingDto]
+    ignored_unaffordable: list[InstrumentId]
     max_drawdown: str
     net_pnl: str
+    never_held: list[InstrumentId]
+    rebalances: list[BacktestRebalanceDto]
     sharpe: str
     total_contributed: str | None
     total_fees: str | None
@@ -105,6 +120,17 @@ class BacktestMetrics(TypedDict, total=False):
     trades: int
     twrr: str | None
     xirr: str | None
+
+
+class BacktestRebalanceDto(TypedDict, total=False):
+    """Rebalance event recorded during a backtest."""
+
+    buys_value: str
+    cash_after: str
+    date: str
+    fees: str
+    injected_sip: str
+    sells_value: str
 
 
 class CatalogInstrumentEntry(TypedDict, total=False):
@@ -1304,6 +1330,7 @@ class PortfolioPosition(TypedDict, total=False):
 class PortfolioRebalanceRequest(TypedDict, total=False):
     """`POST /portfolios/{id}/rebalance` request."""
 
+    execute: bool
     ignore_unaffordable: bool
     lots: str
     sweep_residual: bool
@@ -1317,6 +1344,7 @@ class PortfolioRebalanceResponse(TypedDict, total=False):
     cash_after: str
     currency: Currency
     dry_run: bool
+    executed_orders: list[RebalanceOrderResultDto]
     fees: str
     ignored_unaffordable: list[InstrumentId]
     per_stock_target: str
@@ -1404,6 +1432,17 @@ class RebalanceLegDto(TypedDict, total=False):
     instrument: InstrumentId
     price: str
     quantity: str
+
+
+class RebalanceOrderResultDto(TypedDict, total=False):
+    """Outcome of one executed rebalance order."""
+
+    error: str | None
+    instrument: InstrumentId
+    order_id: str | None
+    quantity: str
+    side: OrderSide
+    status: str
 
 
 class RebalanceTargetDto(TypedDict, total=False):
