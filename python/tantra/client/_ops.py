@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "8429d702fd6b33fff22fecb43f826e3b50bea1b7c49ae74661517ec11fc8b4c5"
+OPENAPI_SHA256: str = "8d22c9c53f083bd906420a2f8ef1dc86efac391c84427a06b8882d5a6c6b8caa"
 
 
 class OperationSpec(TypedDict):
@@ -21,6 +21,17 @@ class OperationSpec(TypedDict):
 GET_ACP: OperationSpec = {"id": "getAcp", "method": "GET", "path": "/acp"}
 GET_ALERTS: OperationSpec = {"id": "getAlerts", "method": "GET", "path": "/alerts"}
 POST_ALERTS: OperationSpec = {"id": "postAlerts", "method": "POST", "path": "/alerts"}
+LIST_ALERT_DIGESTS: OperationSpec = {"id": "listAlertDigests", "method": "GET", "path": "/alerts/digests"}
+UPDATE_DIGEST_PREFERENCES: OperationSpec = {"id": "updateDigestPreferences", "method": "POST", "path": "/alerts/digests/preferences"}
+EVALUATE_ALERTS: OperationSpec = {"id": "evaluateAlerts", "method": "POST", "path": "/alerts/evaluate"}
+LIST_ALERT_EVENTS: OperationSpec = {"id": "listAlertEvents", "method": "GET", "path": "/alerts/events"}
+LIST_ALERT_PRESETS: OperationSpec = {"id": "listAlertPresets", "method": "GET", "path": "/alerts/presets"}
+SUBSCRIBE_ALERT_PACK: OperationSpec = {"id": "subscribeAlertPack", "method": "POST", "path": "/alerts/presets/subscribe"}
+LIST_ALERT_RULES: OperationSpec = {"id": "listAlertRules", "method": "GET", "path": "/alerts/rules"}
+CREATE_ALERT_RULE: OperationSpec = {"id": "createAlertRule", "method": "POST", "path": "/alerts/rules"}
+DELETE_ALERT_RULE: OperationSpec = {"id": "deleteAlertRule", "method": "DELETE", "path": "/alerts/rules/{id}"}
+UPDATE_ALERT_RULE: OperationSpec = {"id": "updateAlertRule", "method": "PATCH", "path": "/alerts/rules/{id}"}
+SNOOZE_ALERT_RULE: OperationSpec = {"id": "snoozeAlertRule", "method": "POST", "path": "/alerts/rules/{id}/snooze"}
 DELETE_ALERTS_BY_ID: OperationSpec = {"id": "deleteAlertsById", "method": "DELETE", "path": "/alerts/{id}"}
 GET_APPROVALS: OperationSpec = {"id": "getApprovals", "method": "GET", "path": "/approvals"}
 POST_APPROVALS_BY_ID_APPROVE: OperationSpec = {"id": "postApprovalsByIdApprove", "method": "POST", "path": "/approvals/{id}/approve"}
@@ -139,6 +150,17 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     GET_ACP,
     GET_ALERTS,
     POST_ALERTS,
+    LIST_ALERT_DIGESTS,
+    UPDATE_DIGEST_PREFERENCES,
+    EVALUATE_ALERTS,
+    LIST_ALERT_EVENTS,
+    LIST_ALERT_PRESETS,
+    SUBSCRIBE_ALERT_PACK,
+    LIST_ALERT_RULES,
+    CREATE_ALERT_RULE,
+    DELETE_ALERT_RULE,
+    UPDATE_ALERT_RULE,
+    SNOOZE_ALERT_RULE,
     DELETE_ALERTS_BY_ID,
     GET_APPROVALS,
     POST_APPROVALS_BY_ID_APPROVE,

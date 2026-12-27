@@ -10,12 +10,17 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Literal, TypedDict
 
+AlertCondition = Any
+AlertEventKind = Literal["results_declared", "upcoming_results", "corporate_action", "corporate_announcement", "earnings_call", "research_report", "block_bulk_deal", "insider_sast_deal", "qvm_transition"]
+AlertFrequency = Literal["m15", "m30", "h1", "daily"]
 AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
 BreakevenTrigger = Any
 BuildupPhaseDto = Literal["long_buildup", "short_buildup", "short_covering", "long_unwinding", "neutral"]
 Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
+DeliveryMode = Literal["live", "hourly_digest", "daily_digest", "eod_summary"]
 DerivativesSource = Literal["lakehouse", "live_buffer"]
+EdgeTrigger = Literal["enter", "exit", "both", "level"]
 ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "bad_gateway"]
 Exchange = Literal["NSE", "BSE", "NFO", "MCX", "CDS"]
 FuturesCycleRegimeDto = Literal["range_bound_option_sell", "sustained_accumulation", "sustained_distribution"]
@@ -35,6 +40,7 @@ MaKind = Literal["sma", "ema"]
 MarkerKindDto = Literal["breakout", "reversal", "retest", "stop_line", "sweep", "sweep_saved", "target_hit", "elephant_bar"]
 MarkerSideDto = Literal["buy", "sell"]
 MarkovState = Literal["short_positive", "medium_positive", "long_positive", "short_negative", "medium_negative", "long_negative"]
+NotificationChannel = Any
 OptionChainSource = Literal["live_chain", "theoretical_bs"]
 OptionOverlayStrategy = Literal["covered_call", "bull_call_spread", "bear_put_spread", "iron_condor", "calendar_spread"]
 OrderSide = Literal["BUY", "SELL"]
@@ -53,6 +59,7 @@ ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
 RiskRefusal = Any
 RiskStrictness = Literal["fail_closed", "permissive"]
 RollBasisMode = Literal["gross_spot", "include_roll_basis", "net_after_spread_and_costs"]
+ScreenSource = Any
 SignalDirection = Literal["bullish", "bearish", "neutral"]
 SignalDirectionDto = Literal["long", "short"]
 SmartOiSideDto = Literal["resistance", "support"]
@@ -67,7 +74,77 @@ TimeInForce = Literal["DAY", "IOC", "GTC"]
 Timeframe = Literal["m1", "m5", "m15", "m30", "h1", "h2", "h4", "d1", "w1", "month1"]
 TradingState = Literal["active", "reducing", "halted"]
 TrailRule = Any
+UniverseTarget = Any
 VolatilityRegime = Literal["low", "normal", "elevated"]
+
+
+class AlertDigestsResponse(TypedDict, total=False):
+    """Response wrapper for digest preferences and pending digest items."""
+
+    pending: list[AlertEventDto]
+    preferences: DigestPreferencesDto
+
+
+class AlertEventDto(TypedDict, total=False):
+    """Recorded alert firing event DTO."""
+
+    delivered_at: str | None
+    id: str
+    instrument: InstrumentId
+    matched_universes: list[str]
+    metrics: dict[str, Any]
+    observed_at: str
+    owner: str
+    rule_id: str
+    summary: str
+    trigger_kind: str
+    workspace_id: str | None
+
+
+class AlertEventsResponse(TypedDict, total=False):
+    """Response wrapper for listing alert events."""
+
+    events: list[AlertEventDto]
+
+
+class AlertPresetsResponse(TypedDict, total=False):
+    """Response wrapper for listing built-in alpha alert presets."""
+
+    presets: list[AlphaAlertPresetDto]
+
+
+class AlertRuleDto(TypedDict, total=False):
+    """Persisted group alert rule DTO."""
+
+    condition: AlertCondition
+    created_at: str
+    delivery: DeliveryPolicy
+    enabled: bool
+    frequency: AlertFrequency
+    id: str
+    name: str
+    owner: str
+    snoozed_until: str | None
+    universes: list[UniverseTarget]
+    updated_at: str
+    workspace_id: str | None
+
+
+class AlertRulesResponse(TypedDict, total=False):
+    """Response wrapper for listing alert rules."""
+
+    rules: list[AlertRuleDto]
+
+
+class AlphaAlertPresetDto(TypedDict, total=False):
+    """Built-in alpha alert preset definition."""
+
+    category: str
+    condition: AlertCondition
+    default_frequency: AlertFrequency
+    description: str
+    id: str
+    name: str
 
 
 class AnalogEpisode(TypedDict, total=False):
@@ -221,6 +298,18 @@ class ChatThreadsListDto(TypedDict, total=False):
     threads: list[ChatThreadDto]
 
 
+class CreateAlertRuleRequest(TypedDict, total=False):
+    """Request payload to create a new alert rule."""
+
+    condition: AlertCondition
+    delivery: DeliveryPolicy
+    enabled: bool
+    frequency: AlertFrequency
+    name: str
+    universes: list[UniverseTarget]
+    workspace_id: str | None
+
+
 class CreateChatThreadRequest(TypedDict, total=False):
     """Request body for `POST /api/v2/chat/threads`."""
 
@@ -291,6 +380,23 @@ class DeleteChatThreadResponse(TypedDict, total=False):
 
     deleted: bool
     id: str
+
+
+class DeliveryPolicy(TypedDict, total=False):
+    """Delivery policy attached to an alert rule."""
+
+    channels: list[NotificationChannel]
+    cooldown_secs: int
+    mode: DeliveryMode
+
+
+class DigestPreferencesDto(TypedDict, total=False):
+    """User-level notification digest preferences."""
+
+    channels: list[NotificationChannel]
+    mode: DeliveryMode
+    quiet_end_ist: str | None
+    quiet_start_ist: str | None
 
 
 class ErrorDetail(TypedDict, total=False):
@@ -1748,6 +1854,13 @@ class SmartOiZoneDto(TypedDict, total=False):
     side: SmartOiSideDto
 
 
+class SnoozeAlertRuleRequest(TypedDict, total=False):
+    """Request payload to snooze an alert rule until a timestamp or for N minutes."""
+
+    minutes: int | None
+    until: str | None
+
+
 class Source(TypedDict, total=False):
     """A source feeding a [`Module`], for example a broker adapter or a symbol list."""
 
@@ -1993,6 +2106,15 @@ class StrikeLabRow(TypedDict, total=False):
     strike: str
 
 
+class SubscribeAlertPackRequest(TypedDict, total=False):
+    """Request payload to subscribe to a built-in alpha alert pack."""
+
+    delivery: Any
+    pack_id: str
+    universes: list[UniverseTarget]
+    workspace_id: str | None
+
+
 class SuitabilityReason(TypedDict, total=False):
     """A reason with human-readable detail."""
 
@@ -2185,6 +2307,19 @@ class UniversesResponse(TypedDict, total=False):
     as_of: str | None
     data_commit: str | None
     universes: list[UniverseSummaryDto]
+
+
+class UpdateAlertRuleRequest(TypedDict, total=False):
+    """Request payload to partially update an existing alert rule."""
+
+    condition: Any
+    delivery: Any
+    enabled: bool | None
+    frequency: Any
+    name: str | None
+    snoozed_until: str | None
+    universes: list[UniverseTarget] | None
+    workspace_id: str | None
 
 
 class Watchlist(TypedDict, total=False):
