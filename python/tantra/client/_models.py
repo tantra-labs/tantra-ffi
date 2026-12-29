@@ -1572,6 +1572,7 @@ class PortfolioRebalanceRequest(TypedDict, total=False):
     execute: bool
     ignore_unaffordable: bool
     lots: str
+    sip_amount: str
     sweep_residual: bool
     universe: list[InstrumentId]
 
