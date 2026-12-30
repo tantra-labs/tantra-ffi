@@ -37,6 +37,8 @@ const LIMIT_KEYS: &[&str] = &[
     "strictness",
     "max_reference_age_ms",
     "max_adv_participation",
+    "max_daily_loss_per_account",
+    "order_rate_limit_per_account",
 ];
 
 /// Convert a Python value to JSON; floats are refused (zero-floats policy).
