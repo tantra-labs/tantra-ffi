@@ -202,6 +202,7 @@ impl Tick {
             tantra_core::Tick::Ltp { .. } => "ltp",
             tantra_core::Tick::Quote { .. } => "quote",
             tantra_core::Tick::Depth { .. } => "depth",
+            tantra_core::Tick::Stats { .. } => "stats",
         }
     }
 
@@ -307,8 +308,12 @@ impl Tick {
                 last_price,
                 exchange_ts,
                 receive_ts,
+                stats,
             } => {
                 dict.set_item("kind", "depth")?;
+                if let Some(stats) = stats {
+                    dict.set_item("stats", stats_dict(py, stats)?)?;
+                }
                 dict.set_item("instrument", instrument.to_string())?;
                 dict.set_item("bid_levels", bids.len())?;
                 dict.set_item("ask_levels", asks.len())?;
@@ -319,9 +324,61 @@ impl Tick {
                 dict.set_item("exchange_ts", exchange_ts.to_rfc3339())?;
                 dict.set_item("receive_ts", receive_ts.to_rfc3339())?;
             }
+            tantra_core::Tick::Stats {
+                instrument,
+                last_price,
+                stats,
+                exchange_ts,
+                receive_ts,
+            } => {
+                dict.set_item("kind", "stats")?;
+                dict.set_item("instrument", instrument.to_string())?;
+                match last_price {
+                    Some(lp) => dict.set_item("last_price", lp.value().to_string())?,
+                    None => dict.set_item("last_price", "")?,
+                }
+                dict.set_item("stats", stats_dict(py, stats)?)?;
+                dict.set_item("exchange_ts", exchange_ts.to_rfc3339())?;
+                dict.set_item("receive_ts", receive_ts.to_rfc3339())?;
+            }
         }
         Ok(dict.into_any())
     }
+}
+
+/// String-valued dict of the session statistics present in `stats` (absent fields omitted).
+fn stats_dict<'py>(
+    py: Python<'py>,
+    stats: &tantra_core::SessionStats,
+) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    let prices = [
+        ("open", stats.open),
+        ("high", stats.high),
+        ("low", stats.low),
+        ("close", stats.close),
+        ("prev_close", stats.prev_close),
+        ("atp", stats.atp),
+    ];
+    for (key, value) in prices {
+        if let Some(p) = value {
+            d.set_item(key, p.value().to_string())?;
+        }
+    }
+    let quantities = [
+        ("volume", stats.volume),
+        ("last_qty", stats.last_qty),
+        ("total_buy_qty", stats.total_buy_qty),
+        ("total_sell_qty", stats.total_sell_qty),
+        ("oi", stats.oi),
+        ("prev_oi", stats.prev_oi),
+    ];
+    for (key, value) in quantities {
+        if let Some(q) = value {
+            d.set_item(key, q.value().to_string())?;
+        }
+    }
+    Ok(d)
 }
 
 /// Register market-data classes onto the module.

@@ -208,12 +208,13 @@ fn tick_schema() -> Arc<Schema> {
     ]))
 }
 
-/// Kind tag of a tick: `"ltp"`, `"quote"`, or `"depth"`.
+/// Kind tag of a tick: `"ltp"`, `"quote"`, `"depth"`, or `"stats"`.
 fn tick_kind(tick: &tantra_core::Tick) -> &'static str {
     match tick {
         tantra_core::Tick::Ltp { .. } => "ltp",
         tantra_core::Tick::Quote { .. } => "quote",
         tantra_core::Tick::Depth { .. } => "depth",
+        tantra_core::Tick::Stats { .. } => "stats",
     }
 }
 
@@ -222,19 +223,20 @@ fn tick_exchange_ts_nanos(tick: &tantra_core::Tick) -> Result<i64, ArrowError> {
     match tick {
         tantra_core::Tick::Ltp { exchange_ts, .. }
         | tantra_core::Tick::Quote { exchange_ts, .. }
-        | tantra_core::Tick::Depth { exchange_ts, .. } => ts_nanos(exchange_ts, "exchange_ts"),
+        | tantra_core::Tick::Depth { exchange_ts, .. }
+        | tantra_core::Tick::Stats { exchange_ts, .. } => ts_nanos(exchange_ts, "exchange_ts"),
     }
 }
 
 /// Volume carried by a tick: LTP traded volume, best bid + ask quantities for a
-/// quote, and `Decimal::ZERO` for depth ticks.
+/// quote, and `Decimal::ZERO` for depth and stats ticks.
 fn tick_volume(tick: &tantra_core::Tick) -> Decimal {
     match tick {
         tantra_core::Tick::Ltp { volume, .. } => volume.value(),
         tantra_core::Tick::Quote {
             bid_qty, ask_qty, ..
         } => bid_qty.value() + ask_qty.value(),
-        tantra_core::Tick::Depth { .. } => Decimal::ZERO,
+        tantra_core::Tick::Depth { .. } | tantra_core::Tick::Stats { .. } => Decimal::ZERO,
     }
 }
 
