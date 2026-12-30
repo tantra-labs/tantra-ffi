@@ -97,7 +97,7 @@ impl ConversionError {
 pub fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("SCHEMA_VERSION", tantra_core::SCHEMA_VERSION)?;
-    m.add("API_VERSION", tantra_core::API_VERSION)?;
+    m.add("API_VERSION", tantra_core::REST_API_VERSION)?;
     m.add("TantraError", m.py().get_type::<TantraError>())?;
     m.add("RiskRefused", m.py().get_type::<RiskRefused>())?;
     m.add("ConversionError", ConversionError::type_object(m.py())?)?;

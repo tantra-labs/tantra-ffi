@@ -48,7 +48,7 @@ def __getattr__(name: str) -> Any:
     """Lazy ``SCHEMA_VERSION`` / ``API_VERSION``, read from their one owner in Rust (ADR 0012).
 
     ``SCHEMA_VERSION`` is ``tantra_core::SCHEMA_VERSION`` (wire-contract version) and
-    ``API_VERSION`` is ``tantra_core::API_VERSION``. Resolved on first access so that
+    ``API_VERSION`` is ``tantra_core::REST_API_VERSION`` (``"v2"``). Resolved on first access so that
     importing this module does not need the compiled extension.
     """
     if name in ("SCHEMA_VERSION", "API_VERSION"):
