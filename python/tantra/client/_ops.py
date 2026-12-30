@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "c37e3e86089ce368a658628dad769202a089c913289721af35c1192a4747e12d"
+OPENAPI_SHA256: str = "3e3c0e271e89260a78ccda985e0f22495ff3516442dc9ae31b3af61350182aab"
 
 
 class OperationSpec(TypedDict):
@@ -53,6 +53,7 @@ DELETE_CHAT_THREAD: OperationSpec = {"id": "deleteChatThread", "method": "DELETE
 GET_CHAT_THREAD: OperationSpec = {"id": "getChatThread", "method": "GET", "path": "/chat/threads/{id}"}
 PATCH_CHAT_THREAD: OperationSpec = {"id": "patchChatThread", "method": "PATCH", "path": "/chat/threads/{id}"}
 GET_DEPTH: OperationSpec = {"id": "getDepth", "method": "GET", "path": "/depth/{id}"}
+POST_FEES_ESTIMATE: OperationSpec = {"id": "postFeesEstimate", "method": "POST", "path": "/fees/estimate"}
 GET_FUTURES_BUILDUP_CYCLE: OperationSpec = {"id": "getFuturesBuildupCycle", "method": "GET", "path": "/futures/buildup-cycle"}
 GET_FUTURES_HEATMAP: OperationSpec = {"id": "getFuturesHeatmap", "method": "GET", "path": "/futures/heatmap"}
 GET_HEALTH: OperationSpec = {"id": "getHealth", "method": "GET", "path": "/health"}
@@ -183,6 +184,7 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     GET_CHAT_THREAD,
     PATCH_CHAT_THREAD,
     GET_DEPTH,
+    POST_FEES_ESTIMATE,
     GET_FUTURES_BUILDUP_CYCLE,
     GET_FUTURES_HEATMAP,
     GET_HEALTH,

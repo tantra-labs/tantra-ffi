@@ -796,6 +796,50 @@ class FeeBreakdown(TypedDict, total=False):
     stt: Money
 
 
+class FeeBreakdownDto(TypedDict, total=False):
+    """Statutory fee components of one order, in the leg's currency."""
+
+    brokerage: str
+    exchange_charges: str
+    gst: str
+    sebi_charges: str
+    stamp_duty: str
+    stt: str
+    total: str
+
+
+class FeeEstimateLegDto(TypedDict, total=False):
+    """One delivery-equity leg to price."""
+
+    instrument: InstrumentId
+    price: str
+    quantity: str
+    side: OrderSide
+
+
+class FeeEstimateLegResultDto(TypedDict, total=False):
+    """One priced leg."""
+
+    fee: FeeBreakdownDto
+    instrument: InstrumentId
+    price: str
+    quantity: str
+    side: OrderSide
+
+
+class FeeEstimateRequestDto(TypedDict, total=False):
+    """`POST /fees/estimate` request."""
+
+    legs: list[FeeEstimateLegDto]
+
+
+class FeeEstimateResponse(TypedDict, total=False):
+    """`POST /fees/estimate` response."""
+
+    currency: Currency
+    legs: list[FeeEstimateLegResultDto]
+
+
 class ForecastHorizonStep(TypedDict, total=False):
     """Forward quantile step for Tab 11 (`Forecasting`)."""
 
@@ -1669,6 +1713,7 @@ class QuoteTick(TypedDict, total=False):
 class RebalanceLegDto(TypedDict, total=False):
     """One whole-share trade of the plan, priced at the live mark."""
 
+    fee: FeeBreakdownDto
     instrument: InstrumentId
     price: str
     quantity: str
@@ -1689,6 +1734,7 @@ class RebalanceTargetDto(TypedDict, total=False):
     """Post-trade quantity of one instrument."""
 
     instrument: InstrumentId
+    price: str
     quantity: str
 
 
