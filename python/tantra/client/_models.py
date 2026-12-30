@@ -76,7 +76,7 @@ StudyEventKind = Literal["buyback", "earnings", "macro", "fno_rebalance"]
 SubCycleKind = Literal["current", "plus_one"]
 SuitabilityReasonCode = Literal["insufficient_capital", "margin_exceeds_capital", "lot_cost_exceeds_capital", "fee_drag_excessive", "max_loss_exceeds_budget", "breakeven_beyond_expected_move", "theta_decay_excessive", "illiquid_contract", "undefined_risk", "reference_data_unavailable"]
 TablePositionDto = Literal["top_left", "top_right", "bottom_left", "bottom_right"]
-TimeInForce = Literal["DAY", "IOC", "GTC"]
+TimeInForce = Any
 Timeframe = Literal["m1", "m5", "m15", "m30", "h1", "h2", "h4", "d1", "w1", "month1"]
 TradingState = Literal["active", "reducing", "halted"]
 TrailRule = Any
@@ -789,6 +789,7 @@ class FeeBreakdown(TypedDict, total=False):
     """Itemized Indian equity/F&O transaction cost breakdown for a single fill."""
 
     brokerage: Money
+    dp_charges: Money
     exchange_charges: Money
     gst: Money
     sebi_charges: Money
