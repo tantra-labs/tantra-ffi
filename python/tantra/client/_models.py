@@ -58,7 +58,7 @@ PositionSide = Literal["LONG", "SHORT"]
 Price = str
 PriceType = Literal["last", "bid", "ask", "open", "high", "low"]
 Quantity = str
-ReferenceField = Literal["price_band", "reference_price", "freeze_limit", "total_equity", "sector_classification"]
+ReferenceField = Literal["price_band", "reference_price", "freeze_limit", "total_equity", "sector_classification", "adv20"]
 ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
 RiskRefusal = Any
 RiskStrictness = Literal["fail_closed", "permissive"]
@@ -1865,17 +1865,21 @@ class RiskLimits(TypedDict, total=False):
     """Hard risk limits applied synchronously to all outgoing orders and decisions."""
 
     freeze_limits: dict[str, Any]
+    max_adv_participation: str | None
     max_daily_loss: str | None
+    max_daily_loss_per_account: str | None
     max_daily_loss_per_algo: str | None
     max_mis_leverage: str | None
     max_notional_per_order: str | None
     max_otr_events_per_tracker: int | None
+    max_position_concentration: str | None
     max_position_concentration_pct: str | None
     max_quantity_per_order: str | None
     max_reference_age_ms: int | None
     max_tracked_algos: int | None
     max_tracked_scrips: int | None
     order_rate_limit: Any
+    order_rate_limit_per_account: Any
     price_collar_bps: int | None
     strictness: RiskStrictness
 
