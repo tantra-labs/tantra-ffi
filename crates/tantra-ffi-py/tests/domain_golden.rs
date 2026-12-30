@@ -36,6 +36,7 @@ fn sizing_vector() -> Result<Value, Box<dyn std::error::Error>> {
             risk_pct: Decimal::new(2, 2),
         },
         adv20: None,
+        stop_invalidation: None,
     };
     let res = calculate_position_size(&req)?;
     Ok(json!({

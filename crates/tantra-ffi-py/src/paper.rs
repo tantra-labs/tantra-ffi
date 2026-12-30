@@ -52,6 +52,7 @@ fn tif_code(tif: &tantra_core::TimeInForce) -> &'static str {
         tantra_core::TimeInForce::Day => "DAY",
         tantra_core::TimeInForce::Ioc => "IOC",
         tantra_core::TimeInForce::Gtc => "GTC",
+        tantra_core::TimeInForce::Ttl { .. } => "TTL",
     }
 }
 
