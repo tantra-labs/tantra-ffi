@@ -32,6 +32,7 @@ const LIMIT_KEYS: &[&str] = &[
     "price_collar_bps",
     "freeze_limits",
     "max_position_concentration_pct",
+    "max_position_concentration",
     "max_mis_leverage",
     "strictness",
     "max_reference_age_ms",
