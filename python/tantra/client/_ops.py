@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "3e3c0e271e89260a78ccda985e0f22495ff3516442dc9ae31b3af61350182aab"
+OPENAPI_SHA256: str = "b58b11b44d8c7371b3b26bb3fb199ce1f8e9ad3ff6b2be963b4ac62b8e7d3e40"
 
 
 class OperationSpec(TypedDict):
@@ -81,6 +81,7 @@ GET_PORTFOLIOS: OperationSpec = {"id": "getPortfolios", "method": "GET", "path":
 DELETE_PORTFOLIOS_BY_ID: OperationSpec = {"id": "deletePortfoliosById", "method": "DELETE", "path": "/portfolios/{id}"}
 GET_PORTFOLIOS_BY_ID: OperationSpec = {"id": "getPortfoliosById", "method": "GET", "path": "/portfolios/{id}"}
 PUT_PORTFOLIOS_BY_ID: OperationSpec = {"id": "putPortfoliosById", "method": "PUT", "path": "/portfolios/{id}"}
+GET_PORTFOLIOS_BY_ID_CAPITAL_GAINS: OperationSpec = {"id": "getPortfoliosByIdCapitalGains", "method": "GET", "path": "/portfolios/{id}/capital-gains"}
 GET_PORTFOLIOS_BY_ID_DOCUMENT: OperationSpec = {"id": "getPortfoliosByIdDocument", "method": "GET", "path": "/portfolios/{id}/document"}
 POST_PORTFOLIOS_BY_ID_IMPACT: OperationSpec = {"id": "postPortfoliosByIdImpact", "method": "POST", "path": "/portfolios/{id}/impact"}
 POST_PORTFOLIOS_BY_ID_REBALANCE: OperationSpec = {"id": "postPortfoliosByIdRebalance", "method": "POST", "path": "/portfolios/{id}/rebalance"}
@@ -212,6 +213,7 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     DELETE_PORTFOLIOS_BY_ID,
     GET_PORTFOLIOS_BY_ID,
     PUT_PORTFOLIOS_BY_ID,
+    GET_PORTFOLIOS_BY_ID_CAPITAL_GAINS,
     GET_PORTFOLIOS_BY_ID_DOCUMENT,
     POST_PORTFOLIOS_BY_ID_IMPACT,
     POST_PORTFOLIOS_BY_ID_REBALANCE,

@@ -840,6 +840,19 @@ class FeeEstimateResponse(TypedDict, total=False):
     legs: list[FeeEstimateLegResultDto]
 
 
+class FinancialYearGainsDto(TypedDict, total=False):
+    """Realized totals for one financial year."""
+
+    charges: str
+    cost: str
+    long_term_gain: str
+    lot_count: int
+    proceeds: str
+    short_term_gain: str
+    total_gain: str
+    year: str
+
+
 class ForecastHorizonStep(TypedDict, total=False):
     """Forward quantile step for Tab 11 (`Forecasting`)."""
 
@@ -1589,6 +1602,17 @@ class PortfolioAccount(TypedDict, total=False):
     positions_value: str
 
 
+class PortfolioCapitalGainsResponse(TypedDict, total=False):
+    """Capital gains of one portfolio for the selected financial year."""
+
+    currency: Currency
+    fees_recorded: bool
+    financial_years: list[str]
+    lots: list[RealizedLotDto]
+    summary: Any
+    year: str | None
+
+
 class PortfolioHolding(TypedDict, total=False):
     """`GET /portfolio/holdings`: one valued delivery holding."""
 
@@ -1708,6 +1732,24 @@ class QuoteTick(TypedDict, total=False):
     prev_close: str | None
     receive_ts: str
     volume: str | None
+
+
+class RealizedLotDto(TypedDict, total=False):
+    """One FIFO-matched buy/sell pair."""
+
+    buy_charges: str
+    buy_date: str
+    buy_price: str
+    cost: str
+    gain: str
+    holding_days: int
+    instrument: InstrumentId
+    proceeds: str
+    quantity: str
+    sell_charges: str
+    sell_date: str
+    sell_price: str
+    term: str
 
 
 class RebalanceLegDto(TypedDict, total=False):
