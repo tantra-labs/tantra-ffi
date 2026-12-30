@@ -12,6 +12,8 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 | # | Title | Scope | Status |
 |---|-------|-------|--------|
 | [0017](0017-time-helpers-and-paper-ts-option.md) | Unified `tantra.time` naive-datetime guard and `Option<&str>` `ts_iso` in `PaperExchange` | `tantra-ffi-py`, `python/tantra` | open (2026-12-26) |
+| [0018](0018-complete-generated-python-client-async-and-stream-api.md) | `tantra.client.Client` wraps only 15 of 110 `/api/v2` paths with `Any` returns, lacks `AsyncClient`/`stream()`, and exports `API_VERSION = "v1"` (plan `0007`, root plan `0037`) | `python/tantra/client`, `scripts/gen_client_models.py` | open (2026-12-30) |
+| [0019](0019-typed-pyo3-domain-bindings-arrow-pycapsule-and-rust-broker-ffi.md) | Stringly-typed JSON `_tantra` functions, JSON-serialized `InprocRuntime` bar reads, and missing Rust L2 broker FFI bridge (plan `0007`, root plan `0037`) | `crates/tantra-ffi-py`, `python/tantra/adapters` | open (2026-12-30) |
 
 ## Closed Gaps
 

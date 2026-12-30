@@ -9,6 +9,7 @@ Per workspace rule `.agents/rules/gap-tracking.md`:
 
 | # | Title | Target Scope | Status |
 |---|-------|--------------|--------|
+| [0007](0007-typed-polyglot-python-client-arrow-ffi-and-adapter-bridge.md) | Full Typed Python `/api/v2` SDK (`Client` & `AsyncClient`), Zero-Copy Arrow PyCapsule FFI, and Rust-Backed Broker Bridge (`C12`) | `tantra-ffi-{codegen,py}`, `python/tantra/{client,adapters}` | Proposed (2026-12-30; root plan `0037`) |
 
 ## Implemented Plans
 
