@@ -19,6 +19,7 @@ BreakevenTrigger = Any
 BuildupPhaseDto = Literal["long_buildup", "short_buildup", "short_covering", "long_unwinding", "neutral"]
 ColorSpecDto = str
 Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
+DataQuality = Literal["live", "delayed", "cached", "replay", "unavailable"]
 DeliveryMode = Literal["live", "hourly_digest", "daily_digest", "eod_summary"]
 DerivativesSource = Literal["lakehouse", "live_buffer"]
 EdgeTrigger = Literal["enter", "exit", "both", "level"]
@@ -428,6 +429,13 @@ class DigestPreferencesDto(TypedDict, total=False):
     mode: DeliveryMode
     quiet_end_ist: str | None
     quiet_start_ist: str | None
+
+
+class EnvelopeMeta(TypedDict, total=False):
+    """Optional response metadata carried beside `data` in a [`ResponseEnvelope`]. tantra-runtime gap 0079, plan 0020."""
+
+    next_cursor: str | None
+    provenance: Any
 
 
 class ErrorDetail(TypedDict, total=False):
@@ -1718,6 +1726,15 @@ class ProfileRevision(TypedDict, total=False):
     revision: int
 
 
+class Provenance(TypedDict, total=False):
+    """Where a value came from and how fresh it is. Caller supplies all times."""
+
+    age_ms: int | None
+    as_of: str
+    quality: DataQuality
+    source: str
+
+
 class QuoteTick(TypedDict, total=False):
     """The top-of-book quote read model (`GET /quotes`)."""
 
@@ -1787,6 +1804,7 @@ class ResponseEnvelope(TypedDict, total=False):
     api_version: str
     data: Any
     error: Any
+    meta: Any
     schema_version: str
 
 
@@ -1796,6 +1814,7 @@ class ResponseEnvelope_for_SessionStatusDto(TypedDict, total=False):
     api_version: str
     data: Any
     error: Any
+    meta: Any
     schema_version: str
 
 
@@ -1805,6 +1824,7 @@ class ResponseEnvelope_for_TradingStateChange(TypedDict, total=False):
     api_version: str
     data: Any
     error: Any
+    meta: Any
     schema_version: str
 
 
@@ -1814,6 +1834,7 @@ class ResponseEnvelope_for_TradingStateResponse(TypedDict, total=False):
     api_version: str
     data: Any
     error: Any
+    meta: Any
     schema_version: str
 
 
