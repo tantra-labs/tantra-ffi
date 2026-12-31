@@ -32,6 +32,9 @@ HedgeStructureKindDto = Literal["unhedged", "bull_call_spread", "bear_put_spread
 HintSeverityDto = Literal["info", "positive", "warning", "critical"]
 InstrumentKind = Literal["equity", "etf", "bond", "ipo", "future", "option", "fx", "index", "mutual_fund", "other"]
 LayoutDocument = Any
+LedgerOrderStatusDto = Literal["initialized", "submitted", "accepted", "partially_filled", "filled", "cancelled", "rejected", "expired"]
+LedgerOrderTypeDto = Any
+LedgerSideDto = Literal["buy", "sell"]
 LegValueProvenance = Literal["quoted", "derived", "modelled"]
 LoopEntryTriggerMode = Literal["auto", "zone_touch_close", "rejection_wick", "orb_breakout", "mammoth_footprint"]
 LoopExpiryHorizon = Literal["day", "weekly", "monthly", "commodity_cycle"]
@@ -54,10 +57,13 @@ OutlierStatus = Literal["within_boundary", "upside_outlier", "downside_outlier"]
 PatternKind = Literal["flag", "pennant", "triangle_ascending", "triangle_descending", "triangle_symmetric", "rectangle", "darvas_box", "double_top", "double_bottom", "head_and_shoulders", "inverse_head_and_shoulders", "wedge", "cup_and_handle", "vcp", "multi_bar_candlestick"]
 PatternStage = Literal["forming_armed", "breakout_confirmed"]
 PeriodScheduleKind = Literal["weekly_expiry", "week_plus_one", "monthly_expiry", "calendar_weekly", "calendar_monthly", "front_month_cycle", "mcx_expiry_cycle", "daily"]
+PlaceOrderResponse = Any
 PlotStyleDto = Literal["line", "line_br", "step", "histogram", "column", "area", "circles"]
 PositionSide = Literal["LONG", "SHORT"]
 Price = str
+PriceAlertStatusDto = Literal["active", "triggered", "paused"]
 PriceType = Literal["last", "bid", "ask", "open", "high", "low"]
+Product = Literal["delivery", "intraday", "normal", "mtf", "cover_order", "bracket_order"]
 Quantity = str
 ReferenceField = Literal["price_band", "reference_price", "freeze_limit", "total_equity", "sector_classification", "adv20"]
 ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
@@ -120,6 +126,13 @@ class AlertPresetsResponse(TypedDict, total=False):
     presets: list[AlphaAlertPresetDto]
 
 
+class AlertRuleDeletedResponse(TypedDict, total=False):
+    """`DELETE /alerts/rules/{id}` data."""
+
+    deleted: bool
+    id: str
+
+
 class AlertRuleDto(TypedDict, total=False):
     """Persisted group alert rule DTO."""
 
@@ -164,6 +177,32 @@ class AnalogEpisode(TypedDict, total=False):
     trigger_end_date: str
     trigger_return_pct: str
     vol_regime: VolatilityRegime
+
+
+class ApprovalQueueItem(TypedDict, total=False):
+    """One pending item of the approval queue."""
+
+    instrument_id: str | None
+    owner: str | None
+    price: str | None
+    qty: str | None
+    queue_id: str
+    queued_at: Decimal
+    side: str | None
+    status: str
+
+
+class ApprovalQueueResponse(TypedDict, total=False):
+    """`GET /approvals` data."""
+
+    queue: list[ApprovalQueueItem]
+
+
+class ApprovalRejectResponse(TypedDict, total=False):
+    """`POST /approvals/{id}/reject` data."""
+
+    message: str
+    status: str
 
 
 class AssetClassCatalogGroup(TypedDict, total=False):
@@ -233,6 +272,19 @@ class BacktestRebalanceDto(TypedDict, total=False):
     sells_value: str
 
 
+class Bar(TypedDict, total=False):
+    """Standard OHLCV bar / candle."""
+
+    close: str
+    high: str
+    instrument: InstrumentId
+    interval: Timeframe
+    low: str
+    open: str
+    timestamp: str
+    volume: str
+
+
 class BarColorOverrideDto(TypedDict, total=False):
     """Per-bar candlestick color override (`barcolor` primitive)."""
 
@@ -241,6 +293,81 @@ class BarColorOverrideDto(TypedDict, total=False):
     border: Any
     priority: int
     wick: Any
+
+
+class BarsDownloadRequest(TypedDict, total=False):
+    end_date: str
+    instrument_id: str
+    start_date: str
+    timeframe: str
+
+
+class BarsDownloadResponse(TypedDict, total=False):
+    bars_ingested: int
+    message: str
+    status: str
+
+
+class BarsIngestRequest(TypedDict, total=False):
+    """`POST /bars` request body: a batch of bars for the live bar pump (E3-S7 follow-up)."""
+
+    bars: list[Bar]
+
+
+class BarsIngestResponse(TypedDict, total=False):
+    """`POST /bars` response: how many bars were handed to the bar pump."""
+
+    accepted: int
+
+
+class BarsResponse(TypedDict, total=False):
+    """Bars response."""
+
+    bars: list[Bar]
+
+
+class BasketQueuedResponse(TypedDict, total=False):
+    """`POST /orders/basket` data."""
+
+    basket_id: str
+    queue_ids: list[str]
+    queue_positions: list[int]
+    status: str
+
+
+class BlockDealDto(TypedDict, total=False):
+    """One disclosed block or bulk deal."""
+
+    category: str
+    client_name: str
+    exchange: str
+    instrument: InstrumentId
+    price: str
+    quantity: str
+    side: str
+    trade_date: str
+
+
+class BlockDealsResponse(TypedDict, total=False):
+    """`GET /block-deals` response: every matching block/bulk deal."""
+
+    deals: list[BlockDealDto]
+
+
+class CalendarEventDto(TypedDict, total=False):
+    """One calendar event (vela calendar shape)."""
+
+    actual: str | None
+    category: str
+    country: str
+    currency: str
+    event_name: str
+    forecast: str | None
+    impact_level: str
+    instrument: str | None
+    period_label: str | None
+    prior: str | None
+    scheduled_at: str
 
 
 class CatalogInstrumentEntry(TypedDict, total=False):
@@ -328,6 +455,16 @@ class ChatThreadsListDto(TypedDict, total=False):
     """Response payload for `GET /api/v2/chat/threads`."""
 
     threads: list[ChatThreadDto]
+
+
+class CreateAlertRequest(TypedDict, total=False):
+    """Body of `POST /api/v2/alerts`."""
+
+    id: str | None
+    instrumentId: str
+    price: str
+    status: str | None
+    workspaceId: str
 
 
 class CreateAlertRuleRequest(TypedDict, total=False):
@@ -420,6 +557,20 @@ class DeliveryPolicy(TypedDict, total=False):
     channels: list[NotificationChannel]
     cooldown_secs: int
     mode: DeliveryMode
+
+
+class DepthLevel(TypedDict, total=False):
+    """One side of the order book."""
+
+    price: str
+    qty: str
+
+
+class DepthResponse(TypedDict, total=False):
+    """Depth (order book) response."""
+
+    asks: list[DepthLevel]
+    bids: list[DepthLevel]
 
 
 class DigestPreferencesDto(TypedDict, total=False):
@@ -849,6 +1000,21 @@ class FeeEstimateResponse(TypedDict, total=False):
     legs: list[FeeEstimateLegResultDto]
 
 
+class FillEntry(TypedDict, total=False):
+    """Fill entry (fill-level detail for an order)."""
+
+    costs: str
+    currency: Currency
+    date: str
+    id: str
+    instrument: str
+    order_id: str
+    price: str
+    quantity: str
+    side: OrderSide
+    ts_event: str
+
+
 class FinancialYearGainsDto(TypedDict, total=False):
     """Realized totals for one financial year."""
 
@@ -1118,6 +1284,16 @@ class Instrument(TypedDict, total=False):
     tick_size: str
 
 
+class InstrumentDto(TypedDict, total=False):
+    """Wire object for one reference instrument (`GET /instruments/{id}`)."""
+
+    currency: str
+    id: str
+    kind: str
+    lot_size: str
+    tick_size: str
+
+
 class InstrumentId(TypedDict, total=False):
     """Canonical instrument identifier across all feeds and brokers."""
 
@@ -1158,6 +1334,36 @@ class LayoutsResponse(TypedDict, total=False):
     """`GET /profile/layouts` response: the named layouts by name."""
 
     layouts: dict[str, Any]
+
+
+class LedgerOrderDto(TypedDict, total=False):
+    """One order as the write ledger serializes it (`GET /orders`, `GET /orders/{id}`, order events, `POST /orders`)."""
+
+    avg_fill_price: Decimal | None
+    created_at: str
+    filled_at: str | None
+    filled_qty: Decimal
+    instrument_id: InstrumentId
+    order_id: str
+    order_type: LedgerOrderTypeDto
+    price: Decimal | None
+    quantity: Decimal
+    reject_reason: Any
+    side: LedgerSideDto
+    status: LedgerOrderStatusDto
+
+
+class LedgerOrdersResponse(TypedDict, total=False):
+    """`GET /orders` data."""
+
+    orders: list[LedgerOrderDto]
+
+
+class LedgerRejectReasonDto(TypedDict, total=False):
+    """Why a ledger row was rejected."""
+
+    code: ErrorCode
+    message: str
 
 
 class LevelLineDto(TypedDict, total=False):
@@ -1228,6 +1434,10 @@ class MagnitudePdfBucket(TypedDict, total=False):
     label: str
     red_count: int
     red_pct: str
+
+
+class MarketCalendarResponse(TypedDict, total=False):
+    events: list[CalendarEventDto]
 
 
 class MarkovAnalysis(TypedDict, total=False):
@@ -1442,11 +1652,59 @@ class OrbTradeRow(TypedDict, total=False):
     or_low: str
 
 
+class OrderCancelResponse(TypedDict, total=False):
+    """`POST /orders/{id}/cancel` data."""
+
+    status: str
+
+
+class OrderEventDto(TypedDict, total=False):
+    """One order row change in the `GET /orders/events` feed."""
+
+    order: LedgerOrderDto
+    seq: int
+
+
+class OrderEventsPageDto(TypedDict, total=False):
+    """`GET /orders/events` data."""
+
+    dropped: bool
+    events: list[OrderEventDto]
+    next_after: int
+
+
+class OrderFillsResponse(TypedDict, total=False):
+    """Order fills response."""
+
+    fills: list[FillEntry]
+    total_count: int
+
+
 class OrderRateLimit(TypedDict, total=False):
     """Rate limit: maximum number of approved orders in an event-time window."""
 
     max_orders: int
     window_ms: int
+
+
+class OrdersBasketRequest(TypedDict, total=False):
+    """`POST /orders/basket`: stage several placements in the approval queue at once (never placed directly)."""
+
+    basket_id: str
+    orders: list[OrdersRequest]
+
+
+class OrdersRequest(TypedDict, total=False):
+    """Orders request."""
+
+    client_order_id: str | None
+    instrument_id: Any
+    order_type: str | None
+    price: str | None
+    product: Any
+    qty: str | None
+    side: str | None
+    tif: str | None
 
 
 class OutlierAnalysis(TypedDict, total=False):
@@ -1684,6 +1942,30 @@ class Position(TypedDict, total=False):
     unrealized_pnl: Money
 
 
+class PositionsCloseResponse(TypedDict, total=False):
+    """`POST /positions/close` data."""
+
+    status: str
+
+
+class PriceAlertDto(TypedDict, total=False):
+    """One stored price alert (camelCase wire shape)."""
+
+    createdAt: str
+    id: str
+    instrumentId: str
+    price: str
+    status: PriceAlertStatusDto
+    triggeredAt: str | None
+    workspaceId: str
+
+
+class PriceAlertsResponse(TypedDict, total=False):
+    """`GET /alerts` data."""
+
+    alerts: list[PriceAlertDto]
+
+
 class PriceBand(TypedDict, total=False):
     """Daily scrip-wise or index circuit limit / price band."""
 
@@ -1735,6 +2017,14 @@ class Provenance(TypedDict, total=False):
     source: str
 
 
+class QueuedOrderResponse(TypedDict, total=False):
+    """`POST /orders` answer when an approval queue holds the order instead of placing it."""
+
+    message: str
+    queue_position: int
+    status: str
+
+
 class QuoteTick(TypedDict, total=False):
     """The top-of-book quote read model (`GET /quotes`)."""
 
@@ -1750,6 +2040,12 @@ class QuoteTick(TypedDict, total=False):
     prev_close: str | None
     receive_ts: str
     volume: str | None
+
+
+class QuotesResponse(TypedDict, total=False):
+    """Quotes response."""
+
+    quotes: list[QuoteTick]
 
 
 class RealizedLotDto(TypedDict, total=False):
@@ -1808,7 +2104,227 @@ class ResponseEnvelope(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_AlertRuleDeletedResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_ApprovalQueueResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_ApprovalRejectResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_BarsDownloadResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_BarsIngestResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_BarsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_BasketQueuedResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_BlockDealsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_DepthResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_InstrumentDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_LedgerOrderDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_LedgerOrdersResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_MarketCalendarResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_OrderCancelResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_OrderEventsPageDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_OrderFillsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PlaceOrderResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PositionsCloseResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PriceAlertDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PriceAlertsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_QuotesResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_SessionStatusDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_SymbolProfileDto(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -2370,6 +2886,31 @@ class SweepKpiDeltaDto(TypedDict, total=False):
     sharpe_ratio_delta: str
     stop_out_rate_pct_delta: str
     win_rate_pct_delta: str
+
+
+class SymbolProfileDto(TypedDict, total=False):
+    """One symbol profile (vela `public-get-symbol-profile` shape)."""
+
+    average_volume: int | None
+    beta: str | None
+    ceo: str | None
+    country: str | None
+    description: str
+    employees: str | None
+    exchange: str | None
+    headquarters: str | None
+    image: str | None
+    industry: str | None
+    ipo_date: str | None
+    is_actively_trading: bool | None
+    is_etf: bool | None
+    last_dividend: str | None
+    market_cap: str | None
+    name: str
+    range_52_week: str | None
+    sector: str | None
+    symbol: str
+    website: str | None
 
 
 class TimeStop(TypedDict, total=False):
