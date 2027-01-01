@@ -4,6 +4,7 @@
 
 ## Phase / Slice Status
 - **Open: gap 0017** (`docs/gaps/`): unified `tantra.time` naive-datetime guard and `Option<&str>` `ts_iso` in `PaperExchange` (low severity, R4 item from retired plan 0005).
+- Done 2027-01-01: gap 0018 partially closed (generated per-tag sync/async namespaces for 130 ops, `AsyncClient`, generic `stream()`/`acp()`; typed frames wait on runtime gap 0081).
 - Done 2027-01-01: gap 0020 partially closed (`tantra.extensions` `@tantra.extension` SDK + `python -m tantra.worker` NDJSON stdio host; protocol in the `worker.py` docstring and the gap doc); `domain_schema.json` synced to core v32.
 - Done (git history): root plan 0027 Steps 22-24 (single `TantraError` base, strict decimals, `Decimal128(38,8)` Arrow round-trip; frozen pyclasses with `parking_lot::Mutex` and `gil_used = false`; stubs checked against native; `RiskEngine` replaced the retired `check_state`/`TradingState`; native `NextOpenExecution` parity); paper exchange wheel embedding (`PaperSession`, golden tape `python/tests/golden/paper_golden.json`, GTD); `tantra.{portfolio,risk,calendar,options,metrics}` wheel lift; indicator families (74 kinds); `tantra.backtest.session`, `tantra.screener`, `tantra.ai`, `tantra.adapters`; trade-plan bindings.
 

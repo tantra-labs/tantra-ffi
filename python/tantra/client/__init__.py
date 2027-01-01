@@ -1,4 +1,10 @@
-"""REST client for the Tantra runtime's ``/api/v2`` contract (stdlib only).
+"""REST client for the Tantra runtime's ``/api/v2`` contract (the sync client is stdlib only).
+
+Every ``/api/v2`` operation is also reachable through generated per-tag namespaces
+(``client.orders.place_order(...)``, ``client.funds.get_funds()``); a tag whose name
+collides with a hand-written ``Client`` method gets an ``_api`` suffix (``client.bars_api``,
+``client.portfolio_api``). :class:`AsyncClient` (``pip install 'tantra[async]'``) offers the
+same namespaces plus WebSocket ``stream()``/``acp()`` sessions.
 
 Money is never a ``float``: JSON numbers are parsed to ``Decimal`` and Decimals are sent
 as strings. Only canonical (non-redirected) paths are called.
@@ -14,8 +20,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from types import TracebackType
 from typing import Any
-from urllib.parse import quote
 
+from ._async import AsyncClient
+from ._common import AsyncTransport, no_floats, seg
 from ._config import RuntimeConfigError, RuntimeEndpoint, load_runtime_endpoint
 from ._http import ClientError, HttpTransport, Transport
 from ._inproc import InprocTransport
@@ -28,12 +35,15 @@ from ._models import (
     StrategySweepResponse,
 )
 from ._ops import OPENAPI_SHA256
+from ._resources import SyncNamespaces
 
 __all__ = [
+    "OPENAPI_SHA256",
+    "AsyncClient",
+    "AsyncTransport",
     "BacktestResult",
     "Client",
     "ClientError",
-    "OPENAPI_SHA256",
     "RuntimeConfigError",
     "RuntimeEndpoint",
     "Transport",
@@ -53,8 +63,7 @@ class BacktestResult:
     manifest: Mapping[str, Any] = field(default_factory=dict)
 
 
-def _seg(value: str) -> str:
-    return quote(str(value), safe="")
+_seg = seg
 
 
 def _money(name: str, value: object) -> str:
@@ -67,23 +76,15 @@ def _money(name: str, value: object) -> str:
     raise TypeError(f"{name} must be Decimal, int or str, not {type(value).__name__}")
 
 
-def _no_floats(name: str, value: object) -> None:
-    """Reject ``float`` anywhere in a JSON body (Zero Floats: money crosses as strings)."""
-    if isinstance(value, float):
-        raise TypeError(f"{name} contains a float; use Decimal, int or str")
-    if isinstance(value, Mapping):
-        for k, v in value.items():
-            _no_floats(f"{name}.{k}", v)
-    elif isinstance(value, list | tuple):
-        for i, v in enumerate(value):
-            _no_floats(f"{name}[{i}]", v)
+_no_floats = no_floats
 
 
-class Client:
+class Client(SyncNamespaces):
     """Synchronous client for ``/api/v2``. Build with :meth:`http` or :meth:`from_config`."""
 
     def __init__(self, transport: Transport) -> None:
         self._t = transport
+        self._attach(transport)
 
     def __repr__(self) -> str:
         return f"Client({self._t!r})"

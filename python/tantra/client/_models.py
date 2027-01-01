@@ -437,6 +437,55 @@ class BlockDealsResponse(TypedDict, total=False):
     deals: list[BlockDealDto]
 
 
+class BookHoldingDto(TypedDict, total=False):
+    """One delivery holding carried from before the current session."""
+
+    avg_cost: str
+    instrument_id: InstrumentId
+    qty: str
+
+
+class BookHoldingsResponse(TypedDict, total=False):
+    """Delivery holdings carried into the current session."""
+
+    as_of_session: str
+    holdings: list[BookHoldingDto]
+
+
+class BookPositionDto(TypedDict, total=False):
+    """One instrument and product traded in the current IST session."""
+
+    buy_avg_price: str | None
+    buy_qty: str
+    instrument_id: InstrumentId
+    net_qty: str
+    product: Product
+    realized_fees: str
+    sell_avg_price: str | None
+    sell_qty: str
+
+
+class BookPositionsResponse(TypedDict, total=False):
+    """Today's positions per (instrument, product)."""
+
+    positions: list[BookPositionDto]
+    session_date: str
+
+
+class BookTradeDto(TypedDict, total=False):
+    """One executed trade."""
+
+    fee: Money
+    fill_id: str
+    instrument_id: InstrumentId
+    order_id: str
+    price: str
+    product: Product
+    qty: str
+    side: OrderSideDto
+    timestamp: str
+
+
 class BuiltinStrategyDto(TypedDict, total=False):
     """Metadata for a built-in strategy."""
 
@@ -828,6 +877,14 @@ class DayDto(TypedDict, total=False):
     trades: int
     volume: str
     wins: int
+
+
+class DayTradesResponse(TypedDict, total=False):
+    """The day tradebook."""
+
+    session_date: str
+    trades: list[BookTradeDto]
+    truncated: bool
 
 
 class DeleteChatThreadResponse(TypedDict, total=False):
@@ -1488,6 +1545,17 @@ class FrictionSummary(TypedDict, total=False):
     per_period_basis_bps: str
     per_period_spread_bps: str
     per_period_statutory_bps: str
+
+
+class FundsResponse(TypedDict, total=False):
+    """Paper account cash and margin."""
+
+    as_of: str
+    available: str
+    cash: str
+    currency: Currency
+    total_deposits: Money
+    used_margin: str
 
 
 class FuturesBuildupCycleResponse(TypedDict, total=False):
@@ -3253,6 +3321,26 @@ class ResponseEnvelope_for_BlockDealsResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_BookHoldingsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_BookPositionsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_CalendarResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -3303,6 +3391,16 @@ class ResponseEnvelope_for_ConcentrationRiskResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_DayTradesResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_DepthResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -3334,6 +3432,16 @@ class ResponseEnvelope_for_FeesReportResponse(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_FreeFormJson(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_FundsResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str

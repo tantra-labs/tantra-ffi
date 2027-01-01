@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "786b2d167528cbaf839c357460d2478407140e25c00c2b9824d88280543a5688"
+OPENAPI_SHA256: str = "c0d37d00720edbe8f4195324135393c80b58975f7002f16e02cd67cbdb5d8701"
 
 
 class OperationSpec(TypedDict):
@@ -54,9 +54,11 @@ GET_CHAT_THREAD: OperationSpec = {"id": "getChatThread", "method": "GET", "path"
 PATCH_CHAT_THREAD: OperationSpec = {"id": "patchChatThread", "method": "PATCH", "path": "/chat/threads/{id}"}
 GET_DEPTH: OperationSpec = {"id": "getDepth", "method": "GET", "path": "/depth/{id}"}
 POST_FEES_ESTIMATE: OperationSpec = {"id": "postFeesEstimate", "method": "POST", "path": "/fees/estimate"}
+GET_FUNDS: OperationSpec = {"id": "getFunds", "method": "GET", "path": "/funds"}
 GET_FUTURES_BUILDUP_CYCLE: OperationSpec = {"id": "getFuturesBuildupCycle", "method": "GET", "path": "/futures/buildup-cycle"}
 GET_FUTURES_HEATMAP: OperationSpec = {"id": "getFuturesHeatmap", "method": "GET", "path": "/futures/heatmap"}
 GET_HEALTH: OperationSpec = {"id": "getHealth", "method": "GET", "path": "/health"}
+GET_HOLDINGS: OperationSpec = {"id": "getHoldings", "method": "GET", "path": "/holdings"}
 GET_INSTRUMENTS: OperationSpec = {"id": "getInstruments", "method": "GET", "path": "/instruments"}
 GET_INSTRUMENT: OperationSpec = {"id": "getInstrument", "method": "GET", "path": "/instruments/{id}"}
 GET_INSTRUMENTS_BY_ID_PROFILE: OperationSpec = {"id": "getInstrumentsByIdProfile", "method": "GET", "path": "/instruments/{id}/profile"}
@@ -88,6 +90,7 @@ GET_PORTFOLIOS_BY_ID_DOCUMENT: OperationSpec = {"id": "getPortfoliosByIdDocument
 POST_PORTFOLIOS_BY_ID_IMPACT: OperationSpec = {"id": "postPortfoliosByIdImpact", "method": "POST", "path": "/portfolios/{id}/impact"}
 POST_PORTFOLIOS_BY_ID_REBALANCE: OperationSpec = {"id": "postPortfoliosByIdRebalance", "method": "POST", "path": "/portfolios/{id}/rebalance"}
 GET_PORTFOLIOS_BY_ID_RISK: OperationSpec = {"id": "getPortfoliosByIdRisk", "method": "GET", "path": "/portfolios/{id}/risk"}
+GET_POSITIONS: OperationSpec = {"id": "getPositions", "method": "GET", "path": "/positions"}
 POST_CLOSE_POSITIONS: OperationSpec = {"id": "postClosePositions", "method": "POST", "path": "/positions/close"}
 GET_PROFILE: OperationSpec = {"id": "getProfile", "method": "GET", "path": "/profile"}
 PUT_PROFILE: OperationSpec = {"id": "putProfile", "method": "PUT", "path": "/profile"}
@@ -145,6 +148,7 @@ GET_TRADE_JOURNAL_OVERVIEW: OperationSpec = {"id": "getTradeJournalOverview", "m
 LIST_TRADE_JOURNAL_TRADES: OperationSpec = {"id": "listTradeJournalTrades", "method": "GET", "path": "/trade-journal/trades"}
 PATCH_TRADE_JOURNAL_TRADE: OperationSpec = {"id": "patchTradeJournalTrade", "method": "PATCH", "path": "/trade-journal/trades/{id}"}
 POST_TRADE_PLAN: OperationSpec = {"id": "postTradePlan", "method": "POST", "path": "/trade-plan"}
+GET_TRADES: OperationSpec = {"id": "getTrades", "method": "GET", "path": "/trades"}
 GET_TRADING_STATE: OperationSpec = {"id": "getTradingState", "method": "GET", "path": "/trading-state"}
 PUT_TRADING_STATE: OperationSpec = {"id": "putTradingState", "method": "PUT", "path": "/trading-state"}
 GET_UNIVERSES: OperationSpec = {"id": "getUniverses", "method": "GET", "path": "/universes"}
@@ -188,9 +192,11 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     PATCH_CHAT_THREAD,
     GET_DEPTH,
     POST_FEES_ESTIMATE,
+    GET_FUNDS,
     GET_FUTURES_BUILDUP_CYCLE,
     GET_FUTURES_HEATMAP,
     GET_HEALTH,
+    GET_HOLDINGS,
     GET_INSTRUMENTS,
     GET_INSTRUMENT,
     GET_INSTRUMENTS_BY_ID_PROFILE,
@@ -222,6 +228,7 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     POST_PORTFOLIOS_BY_ID_IMPACT,
     POST_PORTFOLIOS_BY_ID_REBALANCE,
     GET_PORTFOLIOS_BY_ID_RISK,
+    GET_POSITIONS,
     POST_CLOSE_POSITIONS,
     GET_PROFILE,
     PUT_PROFILE,
@@ -279,6 +286,7 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     LIST_TRADE_JOURNAL_TRADES,
     PATCH_TRADE_JOURNAL_TRADE,
     POST_TRADE_PLAN,
+    GET_TRADES,
     GET_TRADING_STATE,
     PUT_TRADING_STATE,
     GET_UNIVERSES,
