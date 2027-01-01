@@ -40,7 +40,6 @@ InstrumentKind = Literal["equity", "etf", "bond", "ipo", "future", "option", "fx
 LayoutDocument = Any
 LedgerOrderStatusDto = Literal["initialized", "submitted", "accepted", "partially_filled", "filled", "cancelled", "rejected", "expired"]
 LedgerOrderTypeDto = Any
-LedgerSideDto = Literal["buy", "sell"]
 LegValueProvenance = Literal["quoted", "derived", "modelled"]
 LoopEntryTriggerMode = Literal["auto", "zone_touch_close", "rejection_wick", "orb_breakout", "mammoth_footprint"]
 LoopExpiryHorizon = Literal["day", "weekly", "monthly", "commodity_cycle"]
@@ -56,9 +55,12 @@ MarkovState = Literal["short_positive", "medium_positive", "long_positive", "sho
 NotificationChannel = Any
 OptionChainSource = Literal["live_chain", "theoretical_bs"]
 OptionOverlayStrategy = Literal["covered_call", "bull_call_spread", "bear_put_spread", "iron_condor", "calendar_spread"]
+OrderKindDto = Literal["market", "limit", "stop_market", "stop_limit"]
 OrderSide = Literal["BUY", "SELL"]
+OrderSideDto = Literal["buy", "sell"]
 OrderStatus = Literal["pending_new", "new", "partially_filled", "filled", "cancelled", "rejected", "expired"]
 OrderType = Any
+OrderVariety = Literal["regular", "amo", "cover", "super_bracket", "forever_gtt", "iceberg", "auction"]
 OutlierStatus = Literal["within_boundary", "upside_outlier", "downside_outlier"]
 PatternKind = Literal["flag", "pennant", "triangle_ascending", "triangle_descending", "triangle_symmetric", "rectangle", "darvas_box", "double_top", "double_bottom", "head_and_shoulders", "inverse_head_and_shoulders", "wedge", "cup_and_handle", "vcp", "multi_bar_candlestick"]
 PatternStage = Literal["forming_armed", "breakout_confirmed"]
@@ -99,6 +101,7 @@ SuitabilityReasonCode = Literal["insufficient_capital", "margin_exceeds_capital"
 SuitabilityVerdict = Any
 TablePositionDto = Literal["top_left", "top_right", "bottom_left", "bottom_right"]
 TimeInForce = Any
+TimeInForceDto = Literal["day", "ioc", "gtc"]
 Timeframe = Literal["m1", "m5", "m15", "m30", "h1", "h2", "h4", "d1", "w1", "month1"]
 TradingState = Literal["active", "reducing", "halted"]
 TrailRule = Any
@@ -2298,7 +2301,7 @@ class OrderDto(TypedDict, total=False):
     product: Product
     quantity: str
     reject_reason: Any
-    side: LedgerSideDto
+    side: OrderSideDto
     status: LedgerOrderStatusDto
 
 
@@ -2342,13 +2345,16 @@ class OrdersRequest(TypedDict, total=False):
     """Orders request."""
 
     client_order_id: str | None
+    disclosed_qty: str | None
     instrument_id: Any
-    order_type: str | None
+    order_type: Any
     price: str | None
     product: Any
     qty: str | None
-    side: str | None
-    tif: str | None
+    side: Any
+    tif: Any
+    trigger_price: str | None
+    variety: Any
 
 
 class OrdersResponse(TypedDict, total=False):
