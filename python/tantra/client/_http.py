@@ -60,7 +60,9 @@ def _default(o: object) -> str:
 
 
 def _loads(raw: bytes) -> Any:
-    return json.loads(raw.decode("utf-8"), parse_float=Decimal)
+    from ._common import loads_json
+
+    return loads_json(raw.decode("utf-8"))
 
 
 class HttpTransport:

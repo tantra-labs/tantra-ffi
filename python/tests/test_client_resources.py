@@ -153,3 +153,35 @@ def test_async_namespace_shapes_calls() -> None:
     asyncio.run(go())
     assert t.calls[0][:2] == ("GET", "/funds")
     assert t.calls[1][:2] == ("PATCH", "/orders/NSE%3AINFY")
+
+
+def test_float_query_and_path_values_are_refused() -> None:
+    from tantra.client._common import query_value, seg
+
+    with pytest.raises(TypeError):
+        query_value(0.1)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        seg(1.5)  # type: ignore[arg-type]
+    assert query_value(5) == "5"
+    assert query_value(True) == "true"
+
+
+def test_dot_segments_cannot_retarget_the_path() -> None:
+    from tantra.client._common import seg
+
+    assert seg("..") == "%2E%2E"
+    assert seg(".") == "%2E"
+    assert seg("a..b") == "a..b"
+    assert seg("NSE:INFY") == "NSE%3AINFY"
+    assert seg("x/../y") == "x%2F..%2Fy"
+
+
+def test_non_finite_json_numbers_are_refused() -> None:
+    from decimal import Decimal
+
+    from tantra.client._common import loads_json
+
+    assert loads_json('{"p": 1.5}') == {"p": Decimal("1.5")}
+    for bad in ('{"p": NaN}', '{"p": Infinity}', '{"p": -Infinity}'):
+        with pytest.raises(ValueError):
+            loads_json(bad)

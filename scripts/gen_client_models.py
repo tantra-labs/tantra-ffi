@@ -384,6 +384,10 @@ def render_resources(
         attr = _snake(tag)
         if attr in client_methods or keyword.iskeyword(attr):
             attr += "_api"
+        if any(a == attr or c == f"{base}Api" for a, c, _ in attrs):
+            raise ValueError(
+                f"tag {tag!r} collides with another tag on {attr}/{base}Api"
+            )
         attrs.append((attr, f"{base}Api", f"Async{base}Api"))
         for is_async in (False, True):
             cls = f"Async{base}Api" if is_async else f"{base}Api"

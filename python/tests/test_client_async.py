@@ -176,3 +176,48 @@ def test_ws_unreachable() -> None:
     with pytest.raises(ClientError) as ei:
         asyncio.run(go())
     assert ei.value.code == "unreachable"
+
+
+def test_ws_handshake_rejection_maps_to_client_error() -> None:
+    async def handler(ws: ServerConnection) -> None:  # never reached
+        await ws.close()
+
+    def reject(conn: ServerConnection, request: Any) -> Any:
+        return conn.respond(401, "unauthorized\n")
+
+    async def go() -> None:
+        async with serve(handler, "127.0.0.1", 0, process_request=reject) as server:
+            port = server.sockets[0].getsockname()[1]
+            c = AsyncClient.http(f"http://127.0.0.1:{port}", token="bad")
+            try:
+                async with c.stream():
+                    pass
+            finally:
+                await c.aclose()
+
+    with pytest.raises(ClientError) as ei:
+        asyncio.run(go())
+    assert ei.value.code == "handshake_rejected"
+    assert ei.value.status == 401
+
+
+def test_ws_bad_frames_map_to_client_error() -> None:
+    for payload in (b"\xff\xfe", '{"p": NaN}'):
+
+        async def handler(ws: ServerConnection, payload: bytes | str = payload) -> None:
+            await ws.send(payload)
+            await ws.wait_closed()
+
+        async def go() -> None:
+            async with serve(handler, "127.0.0.1", 0) as server:
+                port = server.sockets[0].getsockname()[1]
+                c = AsyncClient.http(f"http://127.0.0.1:{port}")
+                try:
+                    async with c.stream() as s:
+                        await anext(s.__aiter__())
+                finally:
+                    await c.aclose()
+
+        with pytest.raises(ClientError) as ei:
+            asyncio.run(go())
+        assert ei.value.code == "bad_frame"

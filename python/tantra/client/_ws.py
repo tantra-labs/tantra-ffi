@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator, Mapping
-from decimal import Decimal
 from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
@@ -55,12 +54,14 @@ class _Session:
     async def _frames(self) -> AsyncIterator[dict[str, Any]]:
         from websockets.exceptions import ConnectionClosedError
 
+        from ._common import loads_json
+
         try:
             async for raw in self._ws:
-                text = raw if isinstance(raw, str) else raw.decode("utf-8")
                 try:
-                    frame = json.loads(text, parse_float=Decimal)
-                except ValueError:
+                    text = raw if isinstance(raw, str) else raw.decode("utf-8")
+                    frame = loads_json(text)
+                except ValueError:  # includes UnicodeDecodeError and NaN/Infinity
                     raise ClientError(0, "bad_frame", "non-JSON frame") from None
                 if not isinstance(frame, dict):
                     raise ClientError(0, "bad_frame", "frame is not a JSON object")
@@ -121,6 +122,19 @@ class _Connect:
             raise ClientError(
                 0, "unreachable", f"cannot reach {self._url}: {e}"
             ) from None
+        except Exception as e:
+            from websockets.exceptions import InvalidStatus, WebSocketException
+
+            if isinstance(e, InvalidStatus):
+                status = e.response.status_code
+                raise ClientError(
+                    status,
+                    "handshake_rejected",
+                    f"server rejected the upgrade: HTTP {status}",
+                ) from None
+            if isinstance(e, WebSocketException):
+                raise ClientError(0, "handshake_failed", str(e)) from None
+            raise
         self._session = self._cls(ws)
         return self._session
 
