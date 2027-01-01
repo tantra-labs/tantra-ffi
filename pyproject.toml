@@ -27,7 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 arrow = ["pyarrow>=15"]
 wire = ["pydantic>=2"]
-test = ["pytest>=8", "pyarrow>=15", "pydantic>=2"]
+test = ["pytest>=8", "pyarrow>=15", "pydantic>=2", "jsonschema>=4"]
 
 [tool.maturin]
 python-source = "python"

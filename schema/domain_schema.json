@@ -1,6 +1,182 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "definitions": {
+    "ActionProposalBlock": {
+      "additionalProperties": false,
+      "description": "Block carrying an advisory basket proposal.",
+      "properties": {
+        "basket": {
+          "$ref": "#/definitions/OrderBasketProposal",
+          "description": "The advisory basket."
+        }
+      },
+      "required": [
+        "basket"
+      ],
+      "type": "object"
+    },
+    "ArtifactBlock": {
+      "description": "One output block of an extension run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Tabular data.",
+          "properties": {
+            "columns": {
+              "description": "Columns (1..=64, unique keys).",
+              "items": {
+                "$ref": "#/definitions/GridColumn"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "data_grid"
+              ],
+              "type": "string"
+            },
+            "rows": {
+              "description": "Rows of string cells; each parses per its column type.",
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": {
+              "description": "Optional title (<= 128).",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "columns",
+            "kind",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Series and markers over a chart.",
+          "properties": {
+            "instrument": {
+              "$ref": "#/definitions/InstrumentId",
+              "description": "Charted instrument."
+            },
+            "kind": {
+              "enum": [
+                "chart_overlay"
+              ],
+              "type": "string"
+            },
+            "markers": {
+              "default": [],
+              "description": "Markers (<= 10_000).",
+              "items": {
+                "$ref": "#/definitions/ChartMarker"
+              },
+              "type": "array"
+            },
+            "series": {
+              "default": [],
+              "description": "Series (<= 16, unique names).",
+              "items": {
+                "$ref": "#/definitions/OverlaySeries"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "instrument",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Headline metrics.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "metric_strip"
+              ],
+              "type": "string"
+            },
+            "metrics": {
+              "description": "Metrics (1..=32).",
+              "items": {
+                "$ref": "#/definitions/Metric"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "metrics"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Advisory order basket.",
+          "properties": {
+            "basket": {
+              "$ref": "#/definitions/OrderBasketProposal",
+              "description": "The advisory basket."
+            },
+            "kind": {
+              "enum": [
+                "action_proposal"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "basket",
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ArtifactBlockKind": {
+      "description": "Discriminant of an [`ArtifactBlock`].",
+      "oneOf": [
+        {
+          "description": "Tabular data.",
+          "enum": [
+            "data_grid"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Series and markers over a chart.",
+          "enum": [
+            "chart_overlay"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Headline metrics.",
+          "enum": [
+            "metric_strip"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Advisory order basket.",
+          "enum": [
+            "action_proposal"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "Bar": {
       "description": "Standard OHLCV bar / candle.\n\nInvariants (enforced by [`Bar::try_new`] and on deserialization): `high >= max(open, close)`, `low <= min(open, close)`, `high >= low`; `volume` is non-negative by construction of [`Quantity`].",
       "properties": {
@@ -85,8 +261,104 @@
       ],
       "type": "object"
     },
+    "BaseContribution": {
+      "additionalProperties": false,
+      "description": "Regular base contribution.",
+      "properties": {
+        "amount": {
+          "$ref": "#/definitions/Money",
+          "description": "Amount per period (`> 0`)."
+        },
+        "cadence": {
+          "$ref": "#/definitions/ContributionCadence",
+          "description": "Contribution cadence."
+        }
+      },
+      "required": [
+        "amount",
+        "cadence"
+      ],
+      "type": "object"
+    },
+    "BasketLeg": {
+      "additionalProperties": false,
+      "description": "One validated basket leg.",
+      "properties": {
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Instrument."
+        },
+        "order_type": {
+          "$ref": "#/definitions/OrderType",
+          "description": "Order type."
+        },
+        "quantity": {
+          "description": "Quantity (`> 0`).",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "rationale": {
+          "description": "Rationale (<= 512).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "side": {
+          "$ref": "#/definitions/OrderSide",
+          "description": "Side."
+        }
+      },
+      "required": [
+        "instrument",
+        "order_type",
+        "quantity",
+        "side"
+      ],
+      "type": "object"
+    },
+    "BrokerSymbolRef": {
+      "description": "A broker-specific identity for an instrument.\n\nThe exchange segment and lot unit mode are part of the key because a bare `security_id` is not unique: Dhan reuses securityIds across NFO (`D`) and NCO (`M`) segments, and Zerodha counts MCX quantity in contracts rather than units.",
+      "properties": {
+        "broker": {
+          "description": "Broker identifier (e.g. `dhan`, `zerodha`).",
+          "type": "string"
+        },
+        "exchange_segment": {
+          "description": "Broker exchange segment code.",
+          "type": "string"
+        },
+        "exchange_token": {
+          "description": "Optional exchange token.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lot_unit_mode": {
+          "$ref": "#/definitions/LotUnitMode",
+          "default": "units",
+          "description": "How the broker counts order quantity."
+        },
+        "quotation_multiplier": {
+          "default": "1",
+          "description": "Price quotation multiplier (strictly positive, default 1).",
+          "type": "string"
+        },
+        "security_id": {
+          "description": "Broker-side security identifier.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "broker",
+        "exchange_segment",
+        "security_id"
+      ],
+      "type": "object"
+    },
     "CancelRequest": {
-      "description": "Cancel request for an existing order.",
+      "description": "Cancel request for an existing order.\n\nIdentify the order by `order_id` (venue) and/or `client_order_id`.",
       "properties": {
         "algo_id": {
           "description": "Algo ID to cancel (if None, cancel all algos for this instrument)",
@@ -103,19 +375,104 @@
           ]
         },
         "client_order_id": {
-          "description": "Client order ID of the order to cancel",
+          "description": "Client order id of the order to cancel",
           "format": "uuid",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "instrument": {
           "$ref": "#/definitions/InstrumentId",
           "description": "Instrument to cancel"
+        },
+        "leg": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/OrderLeg"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Leg of a multi-leg order to cancel"
+        },
+        "order_id": {
+          "description": "Venue order id of the order to cancel",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variety": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/OrderVariety"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Order variety (selects the venue cancel route)"
         }
       },
       "required": [
-        "client_order_id",
         "instrument"
       ],
+      "type": "object"
+    },
+    "CapitalDeploymentPolicy": {
+      "additionalProperties": false,
+      "description": "Validated capital-deployment policy.",
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BaseContribution"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "benchmark": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/InstrumentId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "budget": {
+          "$ref": "#/definitions/DeploymentBudget",
+          "default": {
+            "max_deployment_per_month": null,
+            "min_cash_floor": null
+          }
+        },
+        "reserve": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DryPowderReserve"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tiers": {
+          "default": [],
+          "items": {
+            "$ref": "#/definitions/DipTriggerSpec"
+          },
+          "type": "array"
+        }
+      },
       "type": "object"
     },
     "CashFlowEvent": {
@@ -225,6 +582,69 @@
         "initial_capital",
         "installments",
         "start_date_ist"
+      ],
+      "type": "object"
+    },
+    "ChartMarker": {
+      "additionalProperties": false,
+      "description": "Validated chart marker.",
+      "properties": {
+        "label": {
+          "description": "Label (<= 64).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "price": {
+          "description": "Price level.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "shape": {
+          "$ref": "#/definitions/MarkerShape",
+          "description": "Glyph."
+        },
+        "ts": {
+          "description": "Timestamp.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "price",
+        "shape",
+        "ts"
+      ],
+      "type": "object"
+    },
+    "ChartOverlayBlock": {
+      "additionalProperties": false,
+      "description": "Validated chart overlay.",
+      "properties": {
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Charted instrument."
+        },
+        "markers": {
+          "default": [],
+          "description": "Markers (<= 10_000).",
+          "items": {
+            "$ref": "#/definitions/ChartMarker"
+          },
+          "type": "array"
+        },
+        "series": {
+          "default": [],
+          "description": "Series (<= 16, unique names).",
+          "items": {
+            "$ref": "#/definitions/OverlaySeries"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "instrument"
       ],
       "type": "object"
     },
@@ -601,6 +1021,209 @@
         }
       ]
     },
+    "CorporateAction": {
+      "description": "Corporate action type for Indian equities.\n\nExternally tagged (no `rename_all`) so stored ledger events keep parsing.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Stock split: e.g., 1:2 means 1 share becomes 2 shares, price halves ratio_numerator : ratio_denominator (e.g., 2:1 split = 2/1)",
+          "properties": {
+            "Split": {
+              "properties": {
+                "ex_date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "instrument": {
+                  "$ref": "#/definitions/InstrumentId"
+                },
+                "ratio_denominator": {
+                  "format": "uint64",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "ratio_numerator": {
+                  "format": "uint64",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "ex_date",
+                "instrument",
+                "ratio_denominator",
+                "ratio_numerator"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Split"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Bonus issue: e.g., 1:1 bonus means 1 free share for every 1 held Similar to split but no price change on ex-date (price adjusts by market)",
+          "properties": {
+            "Bonus": {
+              "properties": {
+                "ex_date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "instrument": {
+                  "$ref": "#/definitions/InstrumentId"
+                },
+                "ratio_denominator": {
+                  "format": "uint64",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "ratio_numerator": {
+                  "format": "uint64",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "ex_date",
+                "instrument",
+                "ratio_denominator",
+                "ratio_numerator"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Bonus"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cash dividend per share (in major currency units, e.g. INR rupees) Does not affect position quantity, but generates cash income",
+          "properties": {
+            "Dividend": {
+              "properties": {
+                "amount_per_share": {
+                  "$ref": "#/definitions/Money"
+                },
+                "ex_date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "instrument": {
+                  "$ref": "#/definitions/InstrumentId"
+                },
+                "payment_date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "record_date": {
+                  "format": "date",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount_per_share",
+                "ex_date",
+                "instrument",
+                "payment_date",
+                "record_date"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Dividend"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Demerger/spin-off: new instrument received proportionally allocation_ratio: how many new shares per old share (e.g., 1:1 = 1/1)",
+          "properties": {
+            "Demerger": {
+              "properties": {
+                "allocation_denominator": {
+                  "format": "uint64",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "allocation_numerator": {
+                  "format": "uint64",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "cost_basis_allocation_pct": {
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "type": "string"
+                },
+                "ex_date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "instrument": {
+                  "$ref": "#/definitions/InstrumentId"
+                },
+                "new_instrument": {
+                  "$ref": "#/definitions/InstrumentId"
+                }
+              },
+              "required": [
+                "allocation_denominator",
+                "allocation_numerator",
+                "cost_basis_allocation_pct",
+                "ex_date",
+                "instrument",
+                "new_instrument"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Demerger"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Free allotment of shares to one account (e.g. an IPO or ESOP grant). Opens a zero-cost lot; no cash moves and no journal transaction is posted (the gain is taxed at sale).",
+          "properties": {
+            "Allotment": {
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "ex_date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "instrument": {
+                  "$ref": "#/definitions/InstrumentId"
+                },
+                "quantity": {
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account",
+                "ex_date",
+                "instrument",
+                "quantity"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Allotment"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CostStressResult": {
       "description": "Result of cost-stress testing.",
       "properties": {
@@ -695,6 +1318,81 @@
           "description": "British Pound",
           "enum": [
             "Gbp"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "DataGridBlock": {
+      "additionalProperties": false,
+      "description": "Validated data grid.",
+      "properties": {
+        "columns": {
+          "description": "Columns (1..=64, unique keys).",
+          "items": {
+            "$ref": "#/definitions/GridColumn"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "description": "Rows of string cells; each parses per its column type.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "Optional title (<= 128).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "DataQuality": {
+      "description": "Quality of a data point's source.\n\nThere is deliberately no `Synthetic` variant: fabricated fallbacks are forbidden; unavailable data is reported as [`DataQuality::Unavailable`].",
+      "oneOf": [
+        {
+          "description": "Real-time from the primary source.",
+          "enum": [
+            "live"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Delayed feed.",
+          "enum": [
+            "delayed"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Served from a cache.",
+          "enum": [
+            "cached"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Historical replay.",
+          "enum": [
+            "replay"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Source could not supply the data.",
+          "enum": [
+            "unavailable"
           ],
           "type": "string"
         }
@@ -913,6 +1611,63 @@
         }
       ]
     },
+    "DeploymentBudget": {
+      "additionalProperties": false,
+      "description": "Spending limits on deployment.",
+      "properties": {
+        "max_deployment_per_month": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Monthly deployment cap (`> 0`)."
+        },
+        "min_cash_floor": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cash never to deploy below (`>= 0`)."
+        }
+      },
+      "type": "object"
+    },
+    "DeploymentMode": {
+      "description": "Deployment style implied by a policy.",
+      "oneOf": [
+        {
+          "description": "Base contributions only.",
+          "enum": [
+            "calendar_sip"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Dip tiers only.",
+          "enum": [
+            "dip_triggered"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Both.",
+          "enum": [
+            "hybrid"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "DepthLevel": {
       "description": "Level 2 market depth entry.",
       "properties": {
@@ -939,6 +1694,205 @@
       "required": [
         "price",
         "quantity"
+      ],
+      "type": "object"
+    },
+    "DipMetric": {
+      "description": "Observable that a dip tier thresholds on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Peak-to-trough % drawdown of the policy benchmark.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "benchmark_drawdown_pct"
+              ],
+              "type": "string"
+            },
+            "lookback_sessions": {
+              "default": null,
+              "description": "Lookback window in sessions; `None` = full history.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Equal-weight universe drawdown %.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "universe_drawdown_pct"
+              ],
+              "type": "string"
+            },
+            "lookback_sessions": {
+              "default": null,
+              "description": "Lookback window in sessions; `None` = full history.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "INDIAVIX level.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "vix_level"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "% rise of INDIAVIX over the lookback.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "vix_surge_pct"
+              ],
+              "type": "string"
+            },
+            "lookback_sessions": {
+              "description": "Lookback window in sessions.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "lookback_sessions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Benchmark RSI(period) at or below the threshold.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "rsi_below"
+              ],
+              "type": "string"
+            },
+            "period": {
+              "description": "RSI period.",
+              "format": "uint16",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "period"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "% the benchmark close is below its SMA(period).",
+          "properties": {
+            "kind": {
+              "enum": [
+                "below_sma_pct"
+              ],
+              "type": "string"
+            },
+            "period": {
+              "description": "SMA period.",
+              "format": "uint16",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "period"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "% of universe names above their SMA(period).",
+          "properties": {
+            "kind": {
+              "enum": [
+                "breadth_above_sma_pct"
+              ],
+              "type": "string"
+            },
+            "period": {
+              "description": "SMA period.",
+              "format": "uint16",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "period"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DipTriggerSpec": {
+      "additionalProperties": false,
+      "description": "One validated dip tier.",
+      "properties": {
+        "cooldown_sessions": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "metric": {
+          "$ref": "#/definitions/DipMetric"
+        },
+        "min_incremental_drop_pct": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "threshold": {
+          "type": "string"
+        },
+        "tranche": {
+          "$ref": "#/definitions/TrancheSize"
+        }
+      },
+      "required": [
+        "metric",
+        "threshold",
+        "tranche"
       ],
       "type": "object"
     },
@@ -1428,6 +2382,32 @@
         }
       ]
     },
+    "DryPowderReserve": {
+      "additionalProperties": false,
+      "description": "Portion of each base contribution held back as dry powder.",
+      "properties": {
+        "parking_instrument": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/InstrumentId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where reserve cash is parked (e.g. `NSE:LIQUIDBEES`)."
+        },
+        "reserve_pct": {
+          "description": "Percent of each base contribution held back, in `(0, 100]`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reserve_pct"
+      ],
+      "type": "object"
+    },
     "DsrResult": {
       "description": "Result of Deflated Sharpe Ratio validation.",
       "properties": {
@@ -1886,12 +2866,149 @@
         }
       ]
     },
+    "ExtensionId": {
+      "description": "Stable extension identifier: 1..=64 chars of `[a-z0-9_.-]`, starting with `[a-z]`.",
+      "type": "string"
+    },
+    "ExtensionKind": {
+      "description": "What an extension does; checked against its consumer at L3.",
+      "oneOf": [
+        {
+          "description": "Filters a universe.",
+          "enum": [
+            "screener"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Computes studies for charts and grids.",
+          "enum": [
+            "study"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Produces target weights (see [`crate::WeightingModelSpec::Extension`]).",
+          "enum": [
+            "allocator"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Decides deployment timing or size.",
+          "enum": [
+            "deployment_policy"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Full strategy.",
+          "enum": [
+            "strategy"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ExtensionManifest": {
+      "additionalProperties": false,
+      "description": "Validated extension manifest.",
+      "properties": {
+        "description": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/definitions/ExtensionId",
+          "description": "Extension id."
+        },
+        "kind": {
+          "$ref": "#/definitions/ExtensionKind",
+          "description": "Kind."
+        },
+        "outputs": {
+          "description": "Declared output block kinds (1..=8, unique).",
+          "items": {
+            "$ref": "#/definitions/ArtifactBlockKind"
+          },
+          "type": "array"
+        },
+        "params": {
+          "default": [],
+          "description": "Parameters (<= 64, unique keys).",
+          "items": {
+            "$ref": "#/definitions/ParamFieldSpec"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "Title (1..=128).",
+          "type": "string"
+        },
+        "version": {
+          "description": "Semver `MAJOR.MINOR.PATCH`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "outputs",
+        "title",
+        "version"
+      ],
+      "type": "object"
+    },
+    "FactorKey": {
+      "description": "Ranking factor for factor-weighted selection.",
+      "oneOf": [
+        {
+          "description": "Price momentum.",
+          "enum": [
+            "momentum"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Low realised volatility.",
+          "enum": [
+            "low_volatility"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Quality score.",
+          "enum": [
+            "quality"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Dip pullback.",
+          "enum": [
+            "dip_pullback"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "FeeBreakdown": {
       "description": "Itemized Indian equity/F&O transaction cost breakdown for a single fill.\n\nEach component is computed by `tantra-market-compute::finance::india::costs`'s statutory calculators; this type is just the shared wire shape they fill in.",
       "properties": {
         "brokerage": {
           "$ref": "#/definitions/Money",
           "description": "Broker commission."
+        },
+        "dp_charges": {
+          "$ref": "#/definitions/Money",
+          "default": {
+            "amount": "0",
+            "currency": "Inr"
+          },
+          "description": "Depository participant charge incl. its GST (delivery sells; once per ISIN per day; gap 0023)."
         },
         "exchange_charges": {
           "$ref": "#/definitions/Money",
@@ -2116,6 +3233,97 @@
       ],
       "type": "object"
     },
+    "FreshnessPolicy": {
+      "description": "How stale marks may be before valuation/rebalance fails closed.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Marks may lag the latest completed session by at most this many sessions.",
+          "properties": {
+            "max_lag_sessions": {
+              "description": "Maximum tolerated session lag (0 = latest session only).",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "require_latest_session"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "max_lag_sessions",
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stale marks are tolerated (optionally up to a bound).",
+          "properties": {
+            "max_lag_sessions": {
+              "default": null,
+              "description": "Maximum tolerated session lag; `None` means any lag.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "mode": {
+              "enum": [
+                "allow_stale"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FreshnessReport": {
+      "additionalProperties": false,
+      "description": "Result of evaluating marks against a policy.",
+      "properties": {
+        "lagging": {
+          "description": "Instruments violating the policy (sorted, deduplicated).",
+          "items": {
+            "$ref": "#/definitions/InstrumentId"
+          },
+          "type": "array"
+        },
+        "max_session_lag": {
+          "description": "Largest session lag among the marks (0 when none).",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "oldest_mark_as_of": {
+          "description": "Earliest mark `as_of`; absent when there are no marks.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/definitions/FreshnessPolicy",
+          "description": "Policy evaluated."
+        }
+      },
+      "required": [
+        "lagging",
+        "max_session_lag",
+        "policy"
+      ],
+      "type": "object"
+    },
     "GammaExposure": {
       "description": "Aggregate gamma-exposure surface across the chain.",
       "properties": {
@@ -2141,6 +3349,225 @@
         "per_strike"
       ],
       "type": "object"
+    },
+    "GridColumn": {
+      "additionalProperties": false,
+      "description": "One validated grid column.",
+      "properties": {
+        "key": {
+          "$ref": "#/definitions/ParamKey",
+          "description": "Column key."
+        },
+        "label": {
+          "description": "Header label (1..=128).",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/definitions/GridColumnType",
+          "description": "Cell type, serialized as `type`."
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type"
+      ],
+      "type": "object"
+    },
+    "GridColumnType": {
+      "description": "Type of a grid column; cells are parsed against it.",
+      "oneOf": [
+        {
+          "description": "Text (<= 1024 chars).",
+          "enum": [
+            "text"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Exact decimal.",
+          "enum": [
+            "decimal"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "`i64`.",
+          "enum": [
+            "integer"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "`YYYY-MM-DD`.",
+          "enum": [
+            "date"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "`EXCHANGE:SYMBOL`.",
+          "enum": [
+            "instrument"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "GttLeg": {
+      "description": "One GTT leg: when `trigger_price` is hit, place the order.",
+      "properties": {
+        "order_type": {
+          "$ref": "#/definitions/OrderType",
+          "description": "Order type placed on trigger."
+        },
+        "quantity": {
+          "description": "Quantity placed on trigger.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/definitions/OrderSide",
+          "description": "Order side placed on trigger."
+        },
+        "trigger_price": {
+          "description": "Trigger price.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_type",
+        "quantity",
+        "side",
+        "trigger_price"
+      ],
+      "type": "object"
+    },
+    "GttOrder": {
+      "description": "A GTT as listed by the venue.",
+      "properties": {
+        "id": {
+          "description": "Venue GTT id.",
+          "type": "string"
+        },
+        "spec": {
+          "$ref": "#/definitions/GttOrderSpec",
+          "description": "Specification."
+        },
+        "status": {
+          "$ref": "#/definitions/GttStatus",
+          "description": "Status."
+        }
+      },
+      "required": [
+        "id",
+        "spec",
+        "status"
+      ],
+      "type": "object"
+    },
+    "GttOrderSpec": {
+      "description": "Good-till-triggered order specification.",
+      "properties": {
+        "algo_id": {
+          "description": "SEBI algo id.",
+          "type": "string"
+        },
+        "client_id": {
+          "description": "Optional client id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Instrument."
+        },
+        "kind": {
+          "$ref": "#/definitions/GttTriggerKind",
+          "description": "Trigger kind."
+        },
+        "legs": {
+          "description": "Legs (1 for Single, 2 for Oco).",
+          "items": {
+            "$ref": "#/definitions/GttLeg"
+          },
+          "type": "array"
+        },
+        "product": {
+          "$ref": "#/definitions/Product",
+          "description": "Product."
+        }
+      },
+      "required": [
+        "algo_id",
+        "instrument",
+        "kind",
+        "legs",
+        "product"
+      ],
+      "type": "object"
+    },
+    "GttStatus": {
+      "description": "GTT lifecycle status.",
+      "oneOf": [
+        {
+          "description": "Waiting for trigger.",
+          "enum": [
+            "active"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Triggered and order placed.",
+          "enum": [
+            "triggered"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Cancelled.",
+          "enum": [
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Expired.",
+          "enum": [
+            "expired"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Rejected by the venue.",
+          "enum": [
+            "rejected"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "GttTriggerKind": {
+      "description": "GTT trigger kind.",
+      "oneOf": [
+        {
+          "description": "One trigger, one leg.",
+          "enum": [
+            "single"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "One-cancels-other: two legs.",
+          "enum": [
+            "oco"
+          ],
+          "type": "string"
+        }
+      ]
     },
     "HoldoutResult": {
       "description": "Result of one-shot holdout validation.",
@@ -2173,6 +3600,13 @@
     "Instrument": {
       "description": "Full reference-data record / profile for a tradable instrument.\n\nEnforces `lot_size > 0` and `tick_size > 0` in both [`Instrument::try_new`] and deserialization.",
       "properties": {
+        "broker_refs": {
+          "description": "Broker-specific symbol identities.",
+          "items": {
+            "$ref": "#/definitions/BrokerSymbolRef"
+          },
+          "type": "array"
+        },
         "country": {
           "$ref": "#/definitions/CountryCode",
           "default": "IN",
@@ -2290,6 +3724,27 @@
           "type": "string"
         },
         {
+          "description": "Exchange-traded fund.",
+          "enum": [
+            "etf"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Bond / debt security.",
+          "enum": [
+            "bond"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Initial public offering allotment.",
+          "enum": [
+            "ipo"
+          ],
+          "type": "string"
+        },
+        {
           "description": "Futures contract.",
           "enum": [
             "future"
@@ -2304,13 +3759,62 @@
           "type": "string"
         },
         {
+          "description": "Foreign-exchange pair.",
+          "enum": [
+            "fx"
+          ],
+          "type": "string"
+        },
+        {
           "description": "Index (not directly tradable; underlying for derivatives).",
           "enum": [
             "index"
           ],
           "type": "string"
+        },
+        {
+          "description": "Mutual fund unit.",
+          "enum": [
+            "mutual_fund"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Commodity (spot or non-derivative commodity instrument).",
+          "enum": [
+            "commodity"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Anything not covered by the other kinds.",
+          "enum": [
+            "other"
+          ],
+          "type": "string"
         }
       ]
+    },
+    "LeaseGrant": {
+      "description": "Fencing-token lease grant issued by a [`SessionLease`] coordinator.\n\nOrdered lexicographically by `(epoch, expires_at)` so higher fencing epochs always sort greater than earlier ones.",
+      "properties": {
+        "epoch": {
+          "description": "Monotonically increasing fencing epoch for this session key.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "expires_at": {
+          "description": "UTC instant at which the lease expires unless renewed.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "epoch",
+        "expires_at"
+      ],
+      "type": "object"
     },
     "Level": {
       "description": "A single level on the intraday map.",
@@ -2516,6 +4020,122 @@
         "product"
       ],
       "type": "object"
+    },
+    "LotUnitMode": {
+      "description": "How a broker counts order quantity for an instrument.",
+      "oneOf": [
+        {
+          "description": "Quantity is expressed in underlying units.",
+          "enum": [
+            "units"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Quantity is expressed in contracts (lots), e.g. Zerodha MCX.",
+          "enum": [
+            "contracts"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "MarginBreakdown": {
+      "description": "Margin requirement breakdown.",
+      "properties": {
+        "exposure": {
+          "$ref": "#/definitions/Money",
+          "description": "Exposure margin."
+        },
+        "final_required": {
+          "$ref": "#/definitions/Money",
+          "description": "Final required margin."
+        },
+        "hedge_benefit": {
+          "$ref": "#/definitions/Money",
+          "description": "Hedge benefit (reduction)."
+        },
+        "initial": {
+          "$ref": "#/definitions/Money",
+          "description": "Initial margin."
+        },
+        "option_premium": {
+          "$ref": "#/definitions/Money",
+          "description": "Option premium component."
+        },
+        "span": {
+          "$ref": "#/definitions/Money",
+          "description": "SPAN margin."
+        }
+      },
+      "required": [
+        "exposure",
+        "final_required",
+        "hedge_benefit",
+        "initial",
+        "option_premium",
+        "span"
+      ],
+      "type": "object"
+    },
+    "MarkFreshness": {
+      "additionalProperties": false,
+      "description": "One instrument's mark age. `session_lag` = completed NSE sessions between the mark's session and the latest completed session (0 = current).",
+      "properties": {
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Instrument the mark belongs to."
+        },
+        "provenance": {
+          "$ref": "#/definitions/Provenance",
+          "description": "Where the mark came from and how good it is."
+        },
+        "session_lag": {
+          "description": "Completed sessions between the mark and the latest session.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "instrument",
+        "provenance",
+        "session_lag"
+      ],
+      "type": "object"
+    },
+    "MarkerShape": {
+      "description": "Marker glyph.",
+      "oneOf": [
+        {
+          "description": "Up arrow.",
+          "enum": [
+            "arrow_up"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Down arrow.",
+          "enum": [
+            "arrow_down"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Circle.",
+          "enum": [
+            "circle"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Square.",
+          "enum": [
+            "square"
+          ],
+          "type": "string"
+        }
+      ]
     },
     "MarketCapBucket": {
       "description": "Jurisdiction-neutral market capitalization bucket (`large`, `mid`, `small`, `micro`).\n\nJurisdiction-specific cutoff logic (such as SEBI/AMFI rank cutoffs) lives outside L0 in `tantra-data` / `tantra-market-compute`.",
@@ -2731,6 +4351,17 @@
                       "description": "Local ingestion receive timestamp",
                       "format": "date-time",
                       "type": "string"
+                    },
+                    "stats": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/SessionStats"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Session statistics / open interest carried by full packets"
                     }
                   },
                   "required": [
@@ -2745,6 +4376,59 @@
                 "type": {
                   "enum": [
                     "depth"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "data",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Session statistics / OI / prev-close packet; any field may be absent and consumers merge successive packets.",
+              "properties": {
+                "data": {
+                  "properties": {
+                    "exchange_ts": {
+                      "description": "Exchange timestamp",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "instrument": {
+                      "$ref": "#/definitions/InstrumentId",
+                      "description": "Canonical instrument ID"
+                    },
+                    "last_price": {
+                      "description": "Last traded price (if the packet carried one)",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "receive_ts": {
+                      "description": "Local ingestion receive timestamp",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "stats": {
+                      "$ref": "#/definitions/SessionStats",
+                      "description": "Session statistics"
+                    }
+                  },
+                  "required": [
+                    "exchange_ts",
+                    "instrument",
+                    "receive_ts",
+                    "stats"
+                  ],
+                  "type": "object"
+                },
+                "type": {
+                  "enum": [
+                    "stats"
                   ],
                   "type": "string"
                 }
@@ -2954,6 +4638,80 @@
       ],
       "type": "object"
     },
+    "Metric": {
+      "additionalProperties": false,
+      "description": "One validated headline metric.",
+      "properties": {
+        "format": {
+          "$ref": "#/definitions/MetricFormat",
+          "description": "Display format."
+        },
+        "label": {
+          "description": "Label (1..=64).",
+          "type": "string"
+        },
+        "value": {
+          "description": "Exact value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "label",
+        "value"
+      ],
+      "type": "object"
+    },
+    "MetricFormat": {
+      "description": "Display format of a metric.",
+      "oneOf": [
+        {
+          "description": "Plain decimal.",
+          "enum": [
+            "decimal"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Percent points.",
+          "enum": [
+            "percent"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Currency amount.",
+          "enum": [
+            "currency"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Integer.",
+          "enum": [
+            "integer"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "MetricStripBlock": {
+      "additionalProperties": false,
+      "description": "Validated metric strip.",
+      "properties": {
+        "metrics": {
+          "description": "Metrics (1..=32).",
+          "items": {
+            "$ref": "#/definitions/Metric"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
     "MinorUnit": {
       "description": "The display names of a currency's minor unit (`paisa` / `paise`).",
       "properties": {
@@ -2986,9 +4744,47 @@
             "null"
           ]
         },
+        "client_order_id": {
+          "description": "Client order id of the order to modify",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "instrument": {
           "$ref": "#/definitions/InstrumentId",
           "description": "Instrument to modify"
+        },
+        "leg": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/OrderLeg"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Leg of a multi-leg order to modify"
+        },
+        "new_disclosed_qty": {
+          "description": "New disclosed quantity",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "new_order_type": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/OrderType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "New order type"
         },
         "new_price": {
           "description": "New limit price if applicable (None leaves price unchanged)",
@@ -3005,6 +4801,43 @@
             "string",
             "null"
           ]
+        },
+        "new_tif": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/TimeInForce"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "New time in force"
+        },
+        "new_trigger_price": {
+          "description": "New trigger price",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_id": {
+          "description": "Venue order id of the order to modify",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variety": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/OrderVariety"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Order variety (selects the venue modify route)"
         }
       },
       "required": [
@@ -3292,6 +5125,33 @@
         "order_id",
         "status",
         "timestamp"
+      ],
+      "type": "object"
+    },
+    "OrderBasketProposal": {
+      "additionalProperties": false,
+      "description": "Advisory basket of orders proposed by an extension.\n\nA proposal is untrusted advisory data: it never reaches a broker except as staged `Decision`s through the shared `RiskEngine` (AGENTS.md: AI/script output is untrusted).",
+      "properties": {
+        "extension_id": {
+          "$ref": "#/definitions/ExtensionId",
+          "description": "Proposing extension."
+        },
+        "legs": {
+          "description": "Legs (1..=200, no duplicate `(instrument, side)`).",
+          "items": {
+            "$ref": "#/definitions/BasketLeg"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "Title (1..=128).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "extension_id",
+        "legs",
+        "title"
       ],
       "type": "object"
     },
@@ -3605,6 +5465,32 @@
         }
       ]
     },
+    "OrderLeg": {
+      "description": "Leg of a multi-leg order.",
+      "oneOf": [
+        {
+          "description": "Entry leg.",
+          "enum": [
+            "entry"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Target (profit) leg.",
+          "enum": [
+            "target"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Stop-loss leg.",
+          "enum": [
+            "stop_loss"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "OrderRequest": {
       "description": "Request to place a new order.\n\nNOTE: In compliance with SEBI's Retail Algo Circular, every order request MUST carry a non-empty `algo_id` uniquely identifying the algorithmic strategy.",
       "properties": {
@@ -3627,6 +5513,14 @@
         "correlation_id": {
           "description": "Optional correlation ID for tracing across async actor hops",
           "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "disclosed_quantity": {
+          "description": "Disclosed (iceberg-visible) quantity; must be > 0 and <= `quantity` when set (gap 0024).",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
           "type": [
             "string",
             "null"
@@ -3675,6 +5569,10 @@
             }
           ],
           "description": "Optional W3C distributed trace context"
+        },
+        "variety": {
+          "$ref": "#/definitions/OrderVariety",
+          "description": "Order variety (structure/route); absent on v25 and older payloads, which read as `Regular` (gap 0024)."
         }
       },
       "required": [
@@ -3851,6 +5749,361 @@
           "required": [
             "price",
             "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OrderVariety": {
+      "description": "Structural variety of an order (selects the venue route).",
+      "oneOf": [
+        {
+          "description": "Plain order.",
+          "enum": [
+            "regular"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "After-market order.",
+          "enum": [
+            "amo"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Cover order (entry + mandatory stop-loss).",
+          "enum": [
+            "cover"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Super / bracket order (entry + target + stop-loss).",
+          "enum": [
+            "super_bracket"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Forever / good-till-triggered order.",
+          "enum": [
+            "forever_gtt"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Iceberg order.",
+          "enum": [
+            "iceberg"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Auction order.",
+          "enum": [
+            "auction"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "OverlaySeries": {
+      "additionalProperties": false,
+      "description": "Validated named series.",
+      "properties": {
+        "name": {
+          "description": "Series name (1..=64).",
+          "type": "string"
+        },
+        "points": {
+          "description": "Points, strictly increasing by `ts` (<= 100_000).",
+          "items": {
+            "$ref": "#/definitions/SeriesPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "points"
+      ],
+      "type": "object"
+    },
+    "ParamFieldSpec": {
+      "additionalProperties": false,
+      "description": "One validated parameter form field.",
+      "properties": {
+        "description": {
+          "description": "Help text (<= 1024).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "$ref": "#/definitions/ParamKey",
+          "description": "Parameter key."
+        },
+        "label": {
+          "description": "Display label (1..=128).",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "description": "Whether a value must be supplied.",
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/definitions/ParamType",
+          "description": "Typed shape, serialized as `type`."
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type"
+      ],
+      "type": "object"
+    },
+    "ParamKey": {
+      "description": "Snake-case identifier `[a-z][a-z0-9_]{0,63}` (parameter and column keys).",
+      "type": "string"
+    },
+    "ParamType": {
+      "description": "Typed parameter with optional bounds and default.\n\nNote: validated through [`ParamFieldSpec`] (whose constructor calls [`ParamType::validate`], which stays public); it does not validate itself on deserialization.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Signed integer.",
+          "properties": {
+            "default": {
+              "description": "Default value.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "integer"
+              ],
+              "type": "string"
+            },
+            "max": {
+              "description": "Inclusive upper bound.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "min": {
+              "description": "Inclusive lower bound.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Exact decimal (string wire).",
+          "properties": {
+            "default": {
+              "description": "Default value.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "decimal"
+              ],
+              "type": "string"
+            },
+            "max": {
+              "description": "Inclusive upper bound.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "min": {
+              "description": "Inclusive lower bound.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Boolean flag.",
+          "properties": {
+            "default": {
+              "description": "Default value.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "boolean"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of a fixed option list.",
+          "properties": {
+            "default": {
+              "description": "Default; must be one of `options`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "choice"
+              ],
+              "type": "string"
+            },
+            "options": {
+              "description": "Options (1..=64, unique, non-empty).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "options"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Free text.",
+          "properties": {
+            "default": {
+              "description": "Default value.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "text"
+              ],
+              "type": "string"
+            },
+            "max_len": {
+              "description": "Maximum length in chars (1..=4096).",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "max_len"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A single instrument.",
+          "properties": {
+            "default": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/InstrumentId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default instrument."
+            },
+            "kind": {
+              "enum": [
+                "instrument"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A named universe.",
+          "properties": {
+            "default": {
+              "description": "Default universe name.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "universe"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A calendar date.",
+          "properties": {
+            "default": {
+              "description": "Default date.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "date"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
           "type": "object"
         }
@@ -4174,6 +6427,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "An adapter-internal failure that is not a connection fault (I/O, decoding, storage).",
+          "properties": {
+            "internal": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "internal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Capability is unavailable or not yet wired (paired with a tracked gap document).",
           "properties": {
             "unavailable": {
@@ -4474,6 +6740,47 @@
         "margin_used",
         "net_worth",
         "total_pnl"
+      ],
+      "type": "object"
+    },
+    "PositionConvertRequest": {
+      "description": "Request to convert a position between products.",
+      "properties": {
+        "client_id": {
+          "description": "Optional client id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "$ref": "#/definitions/Product",
+          "description": "Source product."
+        },
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Instrument."
+        },
+        "quantity": {
+          "description": "Quantity to convert.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/definitions/OrderSide",
+          "description": "Position side."
+        },
+        "to": {
+          "$ref": "#/definitions/Product",
+          "description": "Target product."
+        }
+      },
+      "required": [
+        "from",
+        "instrument",
+        "quantity",
+        "side",
+        "to"
       ],
       "type": "object"
     },
@@ -4824,20 +7131,53 @@
           "type": "string"
         },
         {
-          "description": "Cover order (market + stop-loss), intraday.",
+          "description": "Cover order (market + stop-loss), intraday.\n\nOrder *structure* belongs to `OrderVariety::Cover`; this variant is removed once tantra-exec plan 0006 migrates callers (core gap 0024).",
           "enum": [
             "cover_order"
           ],
           "type": "string"
         },
         {
-          "description": "Bracket order (target + stop-loss), intraday.",
+          "description": "Bracket order (target + stop-loss), intraday.\n\nOrder *structure* belongs to `OrderVariety::SuperBracket`; this variant is removed once tantra-exec plan 0006 migrates callers (core gap 0024).",
           "enum": [
             "bracket_order"
           ],
           "type": "string"
         }
       ]
+    },
+    "Provenance": {
+      "description": "Where a value came from and how fresh it is. Caller supplies all times.",
+      "properties": {
+        "age_ms": {
+          "description": "Age of the value in milliseconds, when known.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "as_of": {
+          "description": "Timestamp the value is valid as of.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "quality": {
+          "$ref": "#/definitions/DataQuality",
+          "description": "Quality of the source."
+        },
+        "source": {
+          "description": "Source identifier (provider, feed or cache name).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of",
+        "quality",
+        "source"
+      ],
+      "type": "object"
     },
     "Reason": {
       "description": "A single structured reason attached to a decision or refusal, for audit trails and diagnostics.",
@@ -5052,6 +7392,44 @@
       ],
       "type": "object"
     },
+    "SeriesPoint": {
+      "additionalProperties": false,
+      "description": "One time/value point.",
+      "properties": {
+        "ts": {
+          "description": "Timestamp.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "value": {
+          "description": "Exact value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ts",
+        "value"
+      ],
+      "type": "object"
+    },
+    "SessionKey": {
+      "description": "Identifies a broker API session slot without ever holding the raw secret.",
+      "properties": {
+        "api_key_id": {
+          "description": "Non-secret identifier for the API key (never the raw key or secret).",
+          "type": "string"
+        },
+        "broker": {
+          "description": "Broker identifier (e.g. `\"zerodha\"`, `\"dhan\"`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "api_key_id",
+        "broker"
+      ],
+      "type": "object"
+    },
     "SessionKind": {
       "description": "Kind of trading session within a trading day.",
       "oneOf": [
@@ -5084,6 +7462,108 @@
           "type": "string"
         }
       ]
+    },
+    "SessionStats": {
+      "description": "Session statistics carried by broker quote / full / OI / prev-close packets.\n\nEvery field is optional: a packet fills only what the broker sent and consumers merge successive packets.",
+      "properties": {
+        "atp": {
+          "description": "Average traded price",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "close": {
+          "description": "Session close price (as reported by the feed)",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "high": {
+          "description": "Session high price",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_qty": {
+          "description": "Last traded quantity",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "low": {
+          "description": "Session low price",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oi": {
+          "description": "Open interest",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "open": {
+          "description": "Session open price",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prev_close": {
+          "description": "Previous session close price",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prev_oi": {
+          "description": "Previous session open interest",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total_buy_qty": {
+          "description": "Total buy quantity pending in the book",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total_sell_qty": {
+          "description": "Total sell quantity pending in the book",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "volume": {
+          "description": "Cumulative traded volume",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "SessionWindow": {
       "description": "Session window on a trading date, half-open `[open, close)`.",
@@ -5454,6 +7934,57 @@
           "type": "object"
         }
       ]
+    },
+    "SmartOrderSpec": {
+      "description": "Smart order: drive the net position to `position_size`.",
+      "properties": {
+        "algo_id": {
+          "description": "SEBI algo id.",
+          "type": "string"
+        },
+        "client_id": {
+          "description": "Optional client id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_order_id": {
+          "description": "Client order id.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Instrument."
+        },
+        "order_type": {
+          "$ref": "#/definitions/OrderType",
+          "description": "Order type used to reach the target."
+        },
+        "position_size": {
+          "description": "Signed target net position.",
+          "type": "string"
+        },
+        "product": {
+          "$ref": "#/definitions/Product",
+          "description": "Product."
+        },
+        "tif": {
+          "$ref": "#/definitions/TimeInForce",
+          "description": "Time in force."
+        }
+      },
+      "required": [
+        "algo_id",
+        "client_order_id",
+        "instrument",
+        "order_type",
+        "position_size",
+        "product",
+        "tif"
+      ],
+      "type": "object"
     },
     "StopEdgeKind": {
       "description": "Semantic anchor for where a stop-loss price is placed.",
@@ -5869,6 +8400,58 @@
         }
       ]
     },
+    "SuperOrderSpec": {
+      "description": "Super (bracket) order: entry plus target and stop-loss.",
+      "properties": {
+        "entry": {
+          "$ref": "#/definitions/OrderRequest",
+          "description": "Entry order."
+        },
+        "stop_loss_price": {
+          "description": "Stop-loss price.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "target_price": {
+          "description": "Target price.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "trailing_jump": {
+          "description": "Optional trailing stop jump.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "entry",
+        "stop_loss_price",
+        "target_price"
+      ],
+      "type": "object"
+    },
+    "TargetWeight": {
+      "additionalProperties": false,
+      "description": "One explicit target weight.",
+      "properties": {
+        "instrument": {
+          "$ref": "#/definitions/InstrumentId",
+          "description": "Instrument."
+        },
+        "weight_pct": {
+          "description": "Weight in percent points (`> 0`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instrument",
+        "weight_pct"
+      ],
+      "type": "object"
+    },
     "TaxLot": {
       "description": "A FIFO tax lot: the canonical cost-basis record for strict FIFO settlement accounting (root gap 0014; single owner, re-exported by `tantra-ledger`).\n\n`cost_basis` is the total basis of the original `quantity` (schema v22). It is optional on the wire: legacy payloads without it deserialise to `entry_price * quantity` in the instrument's venue currency.",
       "properties": {
@@ -6107,6 +8690,17 @@
                   "description": "Local ingestion receive timestamp",
                   "format": "date-time",
                   "type": "string"
+                },
+                "stats": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/SessionStats"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Session statistics / open interest carried by full packets"
                 }
               },
               "required": [
@@ -6121,6 +8715,59 @@
             "type": {
               "enum": [
                 "depth"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "data",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Session statistics / OI / prev-close packet; any field may be absent and consumers merge successive packets.",
+          "properties": {
+            "data": {
+              "properties": {
+                "exchange_ts": {
+                  "description": "Exchange timestamp",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "instrument": {
+                  "$ref": "#/definitions/InstrumentId",
+                  "description": "Canonical instrument ID"
+                },
+                "last_price": {
+                  "description": "Last traded price (if the packet carried one)",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "receive_ts": {
+                  "description": "Local ingestion receive timestamp",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "stats": {
+                  "$ref": "#/definitions/SessionStats",
+                  "description": "Session statistics"
+                }
+              },
+              "required": [
+                "exchange_ts",
+                "instrument",
+                "receive_ts",
+                "stats"
+              ],
+              "type": "object"
+            },
+            "type": {
+              "enum": [
+                "stats"
               ],
               "type": "string"
             }
@@ -6181,6 +8828,30 @@
             "GTC"
           ],
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time-to-live: valid for `minutes` (1..=1440); build via [`TimeInForce::ttl`].",
+          "properties": {
+            "TTL": {
+              "properties": {
+                "minutes": {
+                  "description": "Lifetime in minutes (1..=1440).",
+                  "format": "uint16",
+                  "minimum": 0.0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "minutes"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "TTL"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -6453,6 +9124,72 @@
         }
       ]
     },
+    "TrancheSize": {
+      "description": "How much one triggered tier deploys.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Multiple of the base contribution, in `(0, 100]`; requires a base.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "base_multiple"
+              ],
+              "type": "string"
+            },
+            "multiple": {
+              "description": "The multiple.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "multiple"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Percent of available dry powder, in `(0, 100]`.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "reserve_pct"
+              ],
+              "type": "string"
+            },
+            "pct": {
+              "description": "The percent.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "pct"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TriggerDirection": {
+      "description": "Which side of the threshold counts as a breach.",
+      "oneOf": [
+        {
+          "description": "Breached when observed >= threshold.",
+          "enum": [
+            "at_or_above"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Breached when observed <= threshold.",
+          "enum": [
+            "at_or_below"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "ValidationBlock": {
       "description": "Comprehensive statistical validation block for a backtest or parameter sweep: the six-gate audit card.",
       "properties": {
@@ -6578,6 +9315,128 @@
       ],
       "type": "object"
     },
+    "WeightingModelSpec": {
+      "description": "How deployed capital is weighted across the universe.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Equal weight across the lot pool.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "equal_weight_lot_pool"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Follow an index's constituent weights.",
+          "properties": {
+            "index": {
+              "description": "Index to follow.",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "index_constituent_weight"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "index",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Top-N by factor rank.",
+          "properties": {
+            "factor": {
+              "$ref": "#/definitions/FactorKey",
+              "description": "Ranking factor."
+            },
+            "kind": {
+              "enum": [
+                "factor_rank_top_n"
+              ],
+              "type": "string"
+            },
+            "lookback_sessions": {
+              "description": "Lookback in sessions (`>= 1`).",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "top_n": {
+              "description": "Names to hold (`>= 1`).",
+              "format": "uint16",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "factor",
+            "kind",
+            "lookback_sessions",
+            "top_n"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Explicit weights summing to exactly 100.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "target_weights"
+              ],
+              "type": "string"
+            },
+            "weights": {
+              "description": "The weights.",
+              "items": {
+                "$ref": "#/definitions/TargetWeight"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "weights"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "User-Python allocator extension; its manifest kind must be `Allocator` (checked at L3, not here).",
+          "properties": {
+            "extension_id": {
+              "$ref": "#/definitions/ExtensionId",
+              "description": "Allocator extension id."
+            },
+            "kind": {
+              "enum": [
+                "extension"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "extension_id",
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "WireEnvelope_for_AnyValue": {
       "description": "Versioned wire envelope: a payload stamped with the schema version that produced it. Deserialization fails closed when the stamped version is outside the supported N-2 window.",
       "properties": {
@@ -6596,6 +9455,6 @@
     }
   },
   "description": "Generated from tantra-core derives by `make schema`; do not edit by hand.",
-  "schema_version": 24,
+  "schema_version": 32,
   "title": "tantra-core wire schema"
 }

@@ -21,6 +21,7 @@ from tantra import (
     display,
     entities,
     execution,
+    extensions,
     indicators,
     markets,
     metrics,
@@ -80,6 +81,7 @@ from tantra.entities import (
     PositionSide,
     Trade,
 )
+from tantra.extensions import extension
 from tantra.indicators import EMA, RSI, SMA
 from tantra.optimizer import (
     ParetoPoint,
@@ -170,6 +172,8 @@ __all__ = [
     "display",
     "entities",
     "execution",
+    "extension",
+    "extensions",
     "extract_pareto_frontier",
     "fixed_quantity",
     "fractional",
