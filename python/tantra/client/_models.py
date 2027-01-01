@@ -36,7 +36,7 @@ HedgeLegSideDto = Literal["buy", "sell"]
 HedgeOptionKindDto = Literal["spot", "future", "call", "put"]
 HedgeStructureKindDto = Literal["unhedged", "bull_call_spread", "bear_put_spread", "bull_put_credit_spread", "bear_call_credit_spread", "zone_iron_condor", "protective_collar", "calendar_roll"]
 HintSeverityDto = Literal["info", "positive", "warning", "critical"]
-InstrumentKind = Literal["equity", "etf", "bond", "ipo", "future", "option", "fx", "index", "mutual_fund", "other"]
+InstrumentKind = Literal["equity", "etf", "bond", "ipo", "future", "option", "fx", "index", "mutual_fund", "commodity", "other"]
 LayoutDocument = Any
 LedgerOrderStatusDto = Literal["initialized", "submitted", "accepted", "partially_filled", "filled", "cancelled", "rejected", "expired"]
 LedgerOrderTypeDto = Any
@@ -1896,29 +1896,6 @@ class LedgerHistoryResponse(TypedDict, total=False):
     total_count: int
 
 
-class LedgerOrderDto(TypedDict, total=False):
-    """One order as the write ledger serializes it (`GET /orders`, `GET /orders/{id}`, order events, `POST /orders`)."""
-
-    avg_fill_price: Decimal | None
-    created_at: str
-    filled_at: str | None
-    filled_qty: Decimal
-    instrument_id: InstrumentId
-    order_id: str
-    order_type: LedgerOrderTypeDto
-    price: Decimal | None
-    quantity: Decimal
-    reject_reason: Any
-    side: LedgerSideDto
-    status: LedgerOrderStatusDto
-
-
-class LedgerOrdersResponse(TypedDict, total=False):
-    """`GET /orders` data."""
-
-    orders: list[LedgerOrderDto]
-
-
 class LedgerRejectReasonDto(TypedDict, total=False):
     """Why a ledger row was rejected."""
 
@@ -2307,10 +2284,28 @@ class OrderCancelResponse(TypedDict, total=False):
     status: str
 
 
+class OrderDto(TypedDict, total=False):
+    """The canonical order read model: `GET /orders`, `GET /orders/{id}`, `POST /orders` and order events."""
+
+    avg_fill_price: str | None
+    created_at: str
+    filled_at: str | None
+    filled_qty: str
+    instrument_id: InstrumentId
+    order_id: str
+    order_type: LedgerOrderTypeDto
+    price: str | None
+    product: Product
+    quantity: str
+    reject_reason: Any
+    side: LedgerSideDto
+    status: LedgerOrderStatusDto
+
+
 class OrderEventDto(TypedDict, total=False):
     """One order row change in the `GET /orders/events` feed."""
 
-    order: LedgerOrderDto
+    order: OrderDto
     seq: int
 
 
@@ -2354,6 +2349,12 @@ class OrdersRequest(TypedDict, total=False):
     qty: str | None
     side: str | None
     tif: str | None
+
+
+class OrdersResponse(TypedDict, total=False):
+    """`GET /orders` data: the caller's ledger rows, oldest first."""
+
+    orders: list[OrderDto]
 
 
 class OutlierAnalysis(TypedDict, total=False):
@@ -3412,26 +3413,6 @@ class ResponseEnvelope_for_LedgerHistoryResponse(TypedDict, total=False):
     schema_version: str
 
 
-class ResponseEnvelope_for_LedgerOrderDto(TypedDict, total=False):
-    """The response envelope every transport wraps a payload in (ADR 0012)."""
-
-    api_version: str
-    data: Any
-    error: Any
-    meta: Any
-    schema_version: str
-
-
-class ResponseEnvelope_for_LedgerOrdersResponse(TypedDict, total=False):
-    """The response envelope every transport wraps a payload in (ADR 0012)."""
-
-    api_version: str
-    data: Any
-    error: Any
-    meta: Any
-    schema_version: str
-
-
 class ResponseEnvelope_for_MarketCalendarResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -3482,6 +3463,16 @@ class ResponseEnvelope_for_OrderCancelResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_OrderDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_OrderEventsPageDto(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -3493,6 +3484,16 @@ class ResponseEnvelope_for_OrderEventsPageDto(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_OrderFillsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_OrdersResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
