@@ -38,14 +38,14 @@ _VER_RE = re.compile(r"^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$")
 
 def check_key(what: str, key: object, exc: type[ExtensionError] = ManifestError) -> str:
     """Validate a `ParamKey` (`[a-z][a-z0-9_]{0,63}`)."""
-    if not isinstance(key, str) or not _KEY_RE.match(key):
+    if not isinstance(key, str) or not _KEY_RE.fullmatch(key):
         raise exc(f"{what} {key!r} must match [a-z][a-z0-9_]{{0,63}}")
     return key
 
 
 def check_ext_id(value: object, exc: type[ExtensionError] = ManifestError) -> str:
     """Validate an `ExtensionId`."""
-    if not isinstance(value, str) or not _ID_RE.match(value):
+    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
         raise exc(f"extension id {value!r} must match [a-z][a-z0-9_.-]{{0,63}}")
     return value
 
@@ -341,7 +341,7 @@ class ExtensionManifest:
     def __post_init__(self) -> None:
         E = ManifestError
         check_ext_id(self.id)
-        if not isinstance(self.version, str) or not _VER_RE.match(self.version):
+        if not isinstance(self.version, str) or not _VER_RE.fullmatch(self.version):
             raise E(f"version {self.version!r} must be N.N.N (<=9 digits each)")
         if self.kind not in get_args(ExtensionKind):
             raise E(f"unknown extension kind {self.kind!r}")

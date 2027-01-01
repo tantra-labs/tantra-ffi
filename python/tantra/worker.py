@@ -6,8 +6,10 @@ Loads the script (which registers its `@tantra.extension`s), then serves
 newline-delimited JSON on stdin/stdout. One request per line (max 4 MiB; an
 oversize line gets an error response and is skipped); exactly one response
 line per request, flushed. Logs and tracebacks go to stderr only. While
-running, `sys.stdout` is redirected to stderr so user `print` cannot corrupt
-the protocol. Responses use `json.dumps(separators=(",", ":"), sort_keys=True)`.
+running, fd 1 and `sys.stdout` are redirected to stderr (protocol frames use a
+private dup of the original fd 1), so user `print`, `sys.__stdout__` or
+`os.write(1, ...)` cannot corrupt the protocol. `SystemExit`/`KeyboardInterrupt`
+raised by user code during `run` become `extension_failed`; the worker keeps serving. Responses use `json.dumps(separators=(",", ":"), sort_keys=True)`.
 
 Requests::
 
@@ -141,7 +143,9 @@ def _handle(req: object) -> tuple[dict[str, Any], bool]:
         return _err(rid, "invalid_params", str(e)), False
     except BlockError as e:
         return _err(rid, "invalid_output", str(e)), False
-    except Exception as e:  # noqa: BLE001 - user code boundary
+    except BaseException as e:  # noqa: BLE001 - user code boundary (incl. SystemExit)
+        # One response per request, always: SystemExit / KeyboardInterrupt raised by
+        # user code become `extension_failed`; the worker keeps serving.
         traceback.print_exc(file=sys.stderr)
         kind = "invalid_output" if isinstance(e, ExtensionError) else "extension_failed"
         return _err(rid, kind, f"{type(e).__name__}: {e}"), False
@@ -177,7 +181,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tantra.worker")
     parser.add_argument("--script", required=True, help="user script path")
     args = parser.parse_args(argv)
-    proto_out = sys.stdout
+    # Keep a private dup of fd 1 for protocol frames, then point fd 1 (and
+    # sys.stdout) at stderr so user `print`, `sys.__stdout__` or `os.write(1, ...)`
+    # cannot corrupt the protocol stream.
+    sys.stdout.flush()
+    proto_out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)
     sys.stdout = sys.stderr
     try:
         _load_script(args.script)

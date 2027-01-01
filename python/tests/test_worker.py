@@ -174,3 +174,54 @@ def test_broken_script_exits_2(tmp_path: Path) -> None:
     assert proc.returncode == 2
     assert out == []
     assert "failed to load script" in proc.stderr
+
+
+HOSTILE_SCRIPT = """
+import os
+import sys
+import tantra
+from tantra.extensions import *
+
+@tantra.extension(id="hostile", version="1.0.0", kind="study", title="Hostile",
+                  params=[Param.integer("n", label="N", min=0, max=9, default=0)],
+                  outputs=["metric_strip"])
+def hostile(ctx):
+    os.write(1, b"raw fd1 noise\\n")
+    sys.__stdout__.write("dunder stdout noise\\n")
+    sys.__stdout__.flush()
+    if ctx.params["n"] == 1:
+        raise SystemExit(0)
+    if ctx.params["n"] == 2:
+        raise KeyboardInterrupt
+    return [MetricStripBlock((Metric("n", ctx.params["n"], "integer"),))]
+"""
+
+
+def test_user_code_cannot_corrupt_or_end_the_protocol(tmp_path: Path) -> None:
+    proc, out = run(
+        tmp_path,
+        [
+            {"id": "a", "op": "run", "extension_id": "hostile", "params": {"n": 1}},
+            {"id": "b", "op": "run", "extension_id": "hostile", "params": {"n": 2}},
+            {"id": "c", "op": "run", "extension_id": "hostile", "params": {}},
+            {"id": "d", "op": "shutdown"},
+        ],
+        script=HOSTILE_SCRIPT,
+    )
+    assert proc.returncode == 0
+    assert [r["id"] for r in out] == ["a", "b", "c", "d"]
+    assert err_kind(out[0]) == "extension_failed"
+    assert "SystemExit" in out[0]["error"]["message"]
+    assert err_kind(out[1]) == "extension_failed"
+    assert "KeyboardInterrupt" in out[1]["error"]["message"]
+    assert out[2]["ok"] is True
+    assert "raw fd1 noise" in proc.stderr
+    assert "dunder stdout noise" in proc.stderr
+
+
+def test_trailing_newline_decimal_param_rejected(tmp_path: Path) -> None:
+    _, out = run(
+        tmp_path,
+        [{"id": "1", "op": "run", "extension_id": "demo", "params": {"d": "1.5\n"}}],
+    )
+    assert err_kind(out[0]) == "invalid_params"

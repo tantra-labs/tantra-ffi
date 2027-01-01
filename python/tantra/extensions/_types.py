@@ -58,7 +58,7 @@ def dec_str(value: Decimal) -> str:
 
 def parse_decimal_str(what: str, value: object, exc: type[ExtensionError]) -> Decimal:
     """Parse a decimal wire string (`^-?[0-9]+(\\.[0-9]+)?$`)."""
-    if not isinstance(value, str) or not _DEC_RE.match(value):
+    if not isinstance(value, str) or not _DEC_RE.fullmatch(value):
         raise exc(f"{what} must be a decimal string, got {value!r}")
     try:
         return Decimal(value)
@@ -81,7 +81,7 @@ def parse_date(what: str, value: object, exc: type[ExtensionError]) -> date:
         raise exc(f"{what} must be a date, not datetime")
     if isinstance(value, date):
         return value
-    if not isinstance(value, str) or not _DATE_RE.match(value):
+    if not isinstance(value, str) or not _DATE_RE.fullmatch(value):
         raise exc(f"{what} must be YYYY-MM-DD, got {value!r}")
     try:
         return date.fromisoformat(value)
@@ -91,12 +91,12 @@ def parse_date(what: str, value: object, exc: type[ExtensionError]) -> date:
 
 def is_int_str(value: str) -> bool:
     """True if `value` is a decimal integer string within i64."""
-    return bool(_INT_RE.match(value)) and I64_MIN <= int(value) <= I64_MAX
+    return bool(_INT_RE.fullmatch(value)) and I64_MIN <= int(value) <= I64_MAX
 
 
 def is_dec_str(value: str) -> bool:
     """True if `value` matches the decimal wire pattern."""
-    return bool(_DEC_RE.match(value))
+    return bool(_DEC_RE.fullmatch(value))
 
 
 def ts_wire(what: str, value: object, exc: type[ExtensionError]) -> str:
