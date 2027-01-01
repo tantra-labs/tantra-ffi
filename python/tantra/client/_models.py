@@ -2327,6 +2327,14 @@ class OrderFillsResponse(TypedDict, total=False):
     total_count: int
 
 
+class OrderModifyRequest(TypedDict, total=False):
+    """`PATCH /orders/{id}` body: the fields to change on a working order; at least one is needed."""
+
+    price: str | None
+    qty: str | None
+    trigger_price: str | None
+
+
 class OrderRateLimit(TypedDict, total=False):
     """Rate limit: maximum number of approved orders in an event-time window."""
 
@@ -2339,6 +2347,12 @@ class OrdersBasketRequest(TypedDict, total=False):
 
     basket_id: str
     orders: list[OrdersRequest]
+
+
+class OrdersCancelAllResponse(TypedDict, total=False):
+    """`POST /orders/cancel-all` data."""
+
+    cancelled: list[str]
 
 
 class OrdersRequest(TypedDict, total=False):
@@ -3490,6 +3504,16 @@ class ResponseEnvelope_for_OrderEventsPageDto(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_OrderFillsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_OrdersCancelAllResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str

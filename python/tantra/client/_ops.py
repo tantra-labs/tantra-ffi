@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-OPENAPI_SHA256: str = "40773817f6745572a5ba8247bf21eacda379f55056b7172465b35aae7c15b639"
+OPENAPI_SHA256: str = "786b2d167528cbaf839c357460d2478407140e25c00c2b9824d88280543a5688"
 
 
 class OperationSpec(TypedDict):
@@ -68,8 +68,10 @@ GET_OPTIONS_OI_TIMESERIES: OperationSpec = {"id": "getOptionsOiTimeseries", "met
 GET_ORDERS: OperationSpec = {"id": "getOrders", "method": "GET", "path": "/orders"}
 POST_ORDERS: OperationSpec = {"id": "postOrders", "method": "POST", "path": "/orders"}
 POST_ORDERS_BASKET: OperationSpec = {"id": "postOrdersBasket", "method": "POST", "path": "/orders/basket"}
+POST_ORDERS_CANCEL_ALL: OperationSpec = {"id": "postOrdersCancelAll", "method": "POST", "path": "/orders/cancel-all"}
 GET_ORDER_EVENTS: OperationSpec = {"id": "getOrderEvents", "method": "GET", "path": "/orders/events"}
 GET_ORDERS_BY_ID: OperationSpec = {"id": "getOrdersById", "method": "GET", "path": "/orders/{id}"}
+PATCH_ORDERS_BY_ID: OperationSpec = {"id": "patchOrdersById", "method": "PATCH", "path": "/orders/{id}"}
 POST_ORDERS_BY_ID_CANCEL: OperationSpec = {"id": "postOrdersByIdCancel", "method": "POST", "path": "/orders/{id}/cancel"}
 GET_ORDER_FILLS: OperationSpec = {"id": "getOrderFills", "method": "GET", "path": "/orders/{id}/fills"}
 GET_PORTFOLIO: OperationSpec = {"id": "getPortfolio", "method": "GET", "path": "/portfolio"}
@@ -200,8 +202,10 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     GET_ORDERS,
     POST_ORDERS,
     POST_ORDERS_BASKET,
+    POST_ORDERS_CANCEL_ALL,
     GET_ORDER_EVENTS,
     GET_ORDERS_BY_ID,
+    PATCH_ORDERS_BY_ID,
     POST_ORDERS_BY_ID_CANCEL,
     GET_ORDER_FILLS,
     GET_PORTFOLIO,
