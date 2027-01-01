@@ -10,6 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Literal, TypedDict
 
+AccumulationKind = Literal["single_name", "sector", "correlation_cluster", "underlying"]
 AlertCondition = Any
 AlertEventKind = Literal["results_declared", "upcoming_results", "corporate_action", "corporate_announcement", "earnings_call", "research_report", "block_bulk_deal", "insider_sast_deal", "qvm_transition"]
 AlertFrequency = Literal["m15", "m30", "h1", "daily"]
@@ -17,6 +18,7 @@ AtmIvSource = Literal["realized_volatility", "assumed_default"]
 BarAggregation = Literal["second", "minute", "hour", "day", "week", "month"]
 BreakevenTrigger = Any
 BuildupPhaseDto = Literal["long_buildup", "short_buildup", "short_covering", "long_unwinding", "neutral"]
+CashEntryKindDto = Literal["deposit", "withdrawal", "dividend"]
 ColorSpecDto = str
 Currency = Literal["Inr", "Usd", "Eur", "Gbp"]
 DataQuality = Literal["live", "delayed", "cached", "replay", "unavailable"]
@@ -25,6 +27,7 @@ DerivativesSource = Literal["lakehouse", "live_buffer"]
 EdgeTrigger = Literal["enter", "exit", "both", "level"]
 ErrorCode = Literal["validation_invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "not_implemented", "unsupported", "internal_error", "timeout", "risk_max_notional_exceeded", "risk_trading_halted", "risk_reduce_only_violation", "risk_price_collar", "risk_lot_multiple_violation", "risk_tick_size_violation", "risk_instrument_unknown", "rate_limited", "service_unavailable", "session_held_by_other", "bad_gateway"]
 Exchange = Literal["NSE", "BSE", "NFO", "MCX", "CDS"]
+FreeFormJson = Any
 FuturesCycleRegimeDto = Literal["range_bound_option_sell", "sustained_accumulation", "sustained_distribution"]
 HedgeLegSideDto = Literal["buy", "sell"]
 HedgeOptionKindDto = Literal["spot", "future", "call", "put"]
@@ -59,6 +62,8 @@ PatternStage = Literal["forming_armed", "breakout_confirmed"]
 PeriodScheduleKind = Literal["weekly_expiry", "week_plus_one", "monthly_expiry", "calendar_weekly", "calendar_monthly", "front_month_cycle", "mcx_expiry_cycle", "daily"]
 PlaceOrderResponse = Any
 PlotStyleDto = Literal["line", "line_br", "step", "histogram", "column", "area", "circles"]
+PortfolioMode = Literal["live", "paper", "backtest"]
+PortfolioSource = Literal["broker", "simulated"]
 PositionSide = Literal["LONG", "SHORT"]
 Price = str
 PriceAlertStatusDto = Literal["active", "triggered", "paused"]
@@ -67,6 +72,7 @@ Product = Literal["delivery", "intraday", "normal", "mtf", "cover_order", "brack
 Quantity = str
 ReferenceField = Literal["price_band", "reference_price", "freeze_limit", "total_equity", "sector_classification", "adv20"]
 ReturnCalcKind = Literal["open_to_close", "high_to_low", "close_to_close"]
+RiskRangeDto = Literal["3M", "6M", "1Y", "2Y", "3Y", "5Y"]
 RiskRefusal = Any
 RiskStrictness = Literal["fail_closed", "permissive"]
 RollBasisMode = Literal["gross_spot", "include_roll_basis", "net_after_spread_and_costs"]
@@ -89,6 +95,15 @@ TradingState = Literal["active", "reducing", "halted"]
 TrailRule = Any
 UniverseTarget = Any
 VolatilityRegime = Literal["low", "normal", "elevated"]
+
+
+class AccumulationFlag(TypedDict, total=False):
+    """A breached concentration limit after the proposed change."""
+
+    kind: AccumulationKind
+    limit: str
+    subject: str
+    weight_after: str
 
 
 class AlertDigestsResponse(TypedDict, total=False):
@@ -213,6 +228,23 @@ class AssetClassCatalogGroup(TypedDict, total=False):
     instruments: list[CatalogInstrumentEntry]
     label: str
     schedules: list[ScheduleOption]
+
+
+class AuditEntry(TypedDict, total=False):
+    """Position audit trail entry."""
+
+    avg_price_after: str
+    date: str
+    id: str
+    instrument: str
+    order_id: str
+    position_after: str
+    price: str
+    quantity_change: str
+    realized_pnl: str
+    reason: str
+    side: OrderSide
+    ts_event: str
 
 
 class BackgroundSpanDto(TypedDict, total=False):
@@ -370,6 +402,17 @@ class CalendarEventDto(TypedDict, total=False):
     scheduled_at: str
 
 
+class CashLedgerEntryDto(TypedDict, total=False):
+    """One cash-ledger entry."""
+
+    amount: str
+    date: str
+    id: str
+    instrument: Any
+    kind: CashEntryKindDto
+    note: str | None
+
+
 class CatalogInstrumentEntry(TypedDict, total=False):
     """Single instrument entry returned in the `Experimental-Analysis` catalog."""
 
@@ -455,6 +498,48 @@ class ChatThreadsListDto(TypedDict, total=False):
     """Response payload for `GET /api/v2/chat/threads`."""
 
     threads: list[ChatThreadDto]
+
+
+class ConcentrationEntry(TypedDict, total=False):
+    """Concentration risk entry."""
+
+    avg_price: str
+    exchange: str
+    instrument: str
+    mark: str
+    market_value: str
+    pct_of_portfolio: str
+    quantity: str
+    realized_pnl: str
+    sector: str | None
+    symbol: str
+    unrealized_pnl: str
+
+
+class ConcentrationLimits(TypedDict, total=False):
+    """Configured caps; `None` disables the corresponding check."""
+
+    max_sector_weight: str | None
+    max_single_instrument_weight: str | None
+    max_underlying_derivative_exposure: str | None
+    min_effective_holdings_for_diversified_plan: str | None
+
+
+class ConcentrationRiskResponse(TypedDict, total=False):
+    """Concentration risk response."""
+
+    entries: list[ConcentrationEntry]
+    hhi: str
+    top10_concentration: str
+    top5_concentration: str
+    total_portfolio_value: str
+
+
+class CorrelationMatrixDto(TypedDict, total=False):
+    """Correlation matrix over the included instruments (diagonal is 1)."""
+
+    symbols: list[InstrumentId]
+    values: list[list[str | None]]
 
 
 class CreateAlertRequest(TypedDict, total=False):
@@ -589,6 +674,32 @@ class EnvelopeMeta(TypedDict, total=False):
     provenance: Any
 
 
+class EquityCurveSummary(TypedDict, total=False):
+    """Equity curve summary."""
+
+    end_equity: str
+    max_drawdown: str
+    max_drawdown_pct: str
+    sharpe: str | None
+    start_equity: str
+    total_return: str
+    total_return_pct: str
+
+
+class EquityPoint(TypedDict, total=False):
+    """Portfolio value chart point (equity curve)."""
+
+    cash: str
+    date: str
+    drawdown: str
+    drawdown_pct: str
+    equity: str
+    positions_value: str
+    realized_pnl: str
+    ts_event: str
+    unrealized_pnl: str
+
+
 class ErrorDetail(TypedDict, total=False):
     """One failure, as it crosses the wire (ADR 0012)."""
 
@@ -622,6 +733,13 @@ class EventWindowPoint(TypedDict, total=False):
     median_return_pct: str
     sample_count: int
     win_rate_pct: str
+
+
+class ExcludedInstrumentDto(TypedDict, total=False):
+    """An instrument left out of the time-series math."""
+
+    instrument: InstrumentId
+    reason: str
 
 
 class ExperimentalCatalogResponse(TypedDict, total=False):
@@ -968,6 +1086,19 @@ class FeeBreakdownDto(TypedDict, total=False):
     total: str
 
 
+class FeeEntry(TypedDict, total=False):
+    """Fees report entry."""
+
+    amount: str
+    currency: Currency
+    date: str
+    fee_type: str
+    id: str
+    instrument: str | None
+    order_id: str | None
+    ts_event: str
+
+
 class FeeEstimateLegDto(TypedDict, total=False):
     """One delivery-equity leg to price."""
 
@@ -1000,6 +1131,22 @@ class FeeEstimateResponse(TypedDict, total=False):
     legs: list[FeeEstimateLegResultDto]
 
 
+class FeeTypeSummary(TypedDict, total=False):
+    """Fee type summary."""
+
+    count: int
+    fee_type: str
+    total_amount: str
+
+
+class FeesReportResponse(TypedDict, total=False):
+    """Fees report response."""
+
+    by_type: list[FeeTypeSummary]
+    entries: list[FeeEntry]
+    total_count: int
+
+
 class FillEntry(TypedDict, total=False):
     """Fill entry (fill-level detail for an order)."""
 
@@ -1013,6 +1160,27 @@ class FillEntry(TypedDict, total=False):
     quantity: str
     side: OrderSide
     ts_event: str
+
+
+class FillReport(TypedDict, total=False):
+    """Execution fill report."""
+
+    account_id: str | None
+    algo_id: str
+    client_id: str | None
+    client_order_id: str
+    correlation_id: str | None
+    fee: Money
+    fee_breakdown: Any
+    fill_id: str
+    instrument: InstrumentId
+    order_id: str
+    price: str
+    product: Product
+    quantity: str
+    side: OrderSide
+    timestamp: str
+    trace_context: Any
 
 
 class FinancialYearGainsDto(TypedDict, total=False):
@@ -1184,6 +1352,32 @@ class GapEventRow(TypedDict, total=False):
     prev_close: str
 
 
+class GateInstrumentWeightDto(TypedDict, total=False):
+    """Pre/post weight of one instrument or underlying touched by the gate."""
+
+    instrument: InstrumentId
+    post_weight: str
+    pre_weight: str
+
+
+class GateReportDto(TypedDict, total=False):
+    """Wire form of `tantra_risk::ConcentrationReport`, whose map keys are not JSON object keys."""
+
+    instruments: list[GateInstrumentWeightDto]
+    post_effective_holdings: str
+    pre_effective_holdings: str
+    sectors: list[GateSectorWeightDto]
+    underlyings: list[GateInstrumentWeightDto]
+
+
+class GateSectorWeightDto(TypedDict, total=False):
+    """Pre/post weight of one sector touched by the gate."""
+
+    post_weight: str
+    pre_weight: str
+    sector: str
+
+
 class GreenVsRedComparison(TypedDict, total=False):
     """Green vs Red split comparison bundle."""
 
@@ -1253,6 +1447,19 @@ class HintMetricDto(TypedDict, total=False):
     value: str
 
 
+class HoldingRiskAttributionDto(TypedDict, total=False):
+    """Per-holding time-series risk attribution."""
+
+    annual_return: str | None
+    beta: str | None
+    instrument: InstrumentId
+    max_drawdown: str | None
+    risk_share: str | None
+    unavailable_reason: str | None
+    volatility: str | None
+    weight: str
+
+
 class HudTableCellDto(TypedDict, total=False):
     """Single cell inside a [`HudTableRowDto`]."""
 
@@ -1272,6 +1479,15 @@ class HudTableRowDto(TypedDict, total=False):
     """Single row inside a [`HudTableDto`]."""
 
     cells: list[HudTableCellDto]
+
+
+class ImpactTradeDto(TypedDict, total=False):
+    """One proposed trade of `POST /portfolios/{id}/impact`."""
+
+    instrument: InstrumentId
+    price: str | None
+    quantity: str
+    side: OrderSide
 
 
 class Instrument(TypedDict, total=False):
@@ -1301,6 +1517,20 @@ class InstrumentId(TypedDict, total=False):
     isin: str | None
     symbol: str
     token: str | None
+
+
+class InstrumentWeight(TypedDict, total=False):
+    """Weight of one instrument in a portfolio (gap 0013)."""
+
+    instrument: InstrumentId
+    weight: str
+
+
+class InstrumentWeightDto(TypedDict, total=False):
+    """One instrument's gross weight in a concentration read."""
+
+    instrument: InstrumentId
+    weight: str
 
 
 class IntradayMovementAnalysis(TypedDict, total=False):
@@ -1334,6 +1564,32 @@ class LayoutsResponse(TypedDict, total=False):
     """`GET /profile/layouts` response: the named layouts by name."""
 
     layouts: dict[str, Any]
+
+
+class LedgerEntry(TypedDict, total=False):
+    """Ledger entry for transaction journal (trades, fees, transfers, adjustments)."""
+
+    amount: str
+    amount_usd: str | None
+    balance: str
+    balance_usd: str | None
+    category: str
+    currency: Currency
+    date: str
+    description: str
+    fees: str | None
+    id: str
+    instrument: str | None
+    side: Any
+    ts_event: str
+    wallet: str | None
+
+
+class LedgerHistoryResponse(TypedDict, total=False):
+    """Ledger history response."""
+
+    entries: list[LedgerEntry]
+    total_count: int
 
 
 class LedgerOrderDto(TypedDict, total=False):
@@ -1436,6 +1692,27 @@ class MagnitudePdfBucket(TypedDict, total=False):
     red_pct: str
 
 
+class ManualOrderRecordDto(TypedDict, total=False):
+    """One manually recorded order."""
+
+    created_on: str
+    filled_on: str | None
+    filled_price: str | None
+    id: str
+    instrument: InstrumentId
+    order_type: OrderType
+    quantity: str
+    side: OrderSide
+    status: OrderStatus
+
+
+class MarginalCorrelation(TypedDict, total=False):
+    """Correlation of a candidate instrument with the existing portfolio."""
+
+    correlation: str
+    instrument: InstrumentId
+
+
 class MarketCalendarResponse(TypedDict, total=False):
     events: list[CalendarEventDto]
 
@@ -1476,6 +1753,13 @@ class MarkovTransitionRow(TypedDict, total=False):
     from_state: MarkovState
     observation_count: int
     probs_pct: list[str]
+
+
+class MetricUnavailableDto(TypedDict, total=False):
+    """A metric that could not be computed, with a `code: message` reason."""
+
+    metric: str
+    reason: str
 
 
 class Module(TypedDict, total=False):
@@ -1869,6 +2153,29 @@ class PortfolioAccount(TypedDict, total=False):
     positions_value: str
 
 
+class PortfolioAccountRecordDto(TypedDict, total=False):
+    """One stored account: cash, margins and raw positions."""
+
+    broker: str | None
+    cash: Money
+    currency: Currency
+    greeks: Any
+    id: str
+    leverage: str
+    margin_available: Money
+    margin_used: Money
+    mode: PortfolioMode
+    name: str
+    positions: list[PortfolioHeldPositionDto]
+    source: PortfolioSource
+
+
+class PortfolioAccountsResponse(TypedDict, total=False):
+    """`GET /portfolio/accounts` response: the valued accounts of the caller's portfolio (ADR 0032 §6). The full snapshot is `GET /portfolio`."""
+
+    accounts: list[PortfolioAccount]
+
+
 class PortfolioCapitalGainsResponse(TypedDict, total=False):
     """Capital gains of one portfolio for the selected financial year."""
 
@@ -1878,6 +2185,57 @@ class PortfolioCapitalGainsResponse(TypedDict, total=False):
     lots: list[RealizedLotDto]
     summary: Any
     year: str | None
+
+
+class PortfolioDeletedResponse(TypedDict, total=False):
+    """`DELETE /portfolios/{id}` response."""
+
+    portfolio_id: str
+
+
+class PortfolioDocumentDto(TypedDict, total=False):
+    """The stored portfolio document: the body of `PUT /portfolios/{id}` and the data of `GET /portfolios/{id}/document` and `PUT /portfolios/{id}`."""
+
+    accounts: list[PortfolioAccountRecordDto]
+    base_currency: Currency
+    cash_ledger: list[CashLedgerEntryDto]
+    meta: PortfolioDocumentMetaDto
+    orders: list[ManualOrderRecordDto]
+    revision: int
+    trades: list[FillReport]
+
+
+class PortfolioDocumentMetaDto(TypedDict, total=False):
+    """Descriptive metadata of a portfolio."""
+
+    benchmark: str | None
+    description: str | None
+    fractional_units: bool
+    kind: str | None
+    name: str
+    risk_profile_id: str | None
+    starting_capital: str | None
+    target_weights: list[TargetWeightDto]
+    workspace_id: str | None
+
+
+class PortfolioGreeks(TypedDict, total=False):
+    """Aggregate options Greeks for a portfolio (or a single position)."""
+
+    delta: str
+    gamma: str
+    theta: str
+    vega: str
+
+
+class PortfolioHeldPositionDto(TypedDict, total=False):
+    """One raw position held in an account, with its product and tags."""
+
+    group_name: str | None
+    position: PortfolioPosition
+    product: Product
+    strategy_id: str | None
+    tags: list[str]
 
 
 class PortfolioHolding(TypedDict, total=False):
@@ -1890,6 +2248,61 @@ class PortfolioHolding(TypedDict, total=False):
     quantity: str
 
 
+class PortfolioHoldingsResponse(TypedDict, total=False):
+    """`GET /portfolio/holdings` response: the valued delivery holdings across the caller's accounts (ADR 0032 §6)."""
+
+    holdings: list[PortfolioHolding]
+
+
+class PortfolioImpactDelta(TypedDict, total=False):
+    """Before/after portfolio concentration impact of a proposed change."""
+
+    effective_n_after: str
+    effective_n_before: str
+    hhi_after: str
+    hhi_before: str
+    instrument_weights_after: list[InstrumentWeight]
+    instrument_weights_before: list[InstrumentWeight]
+    marginal_correlations: list[MarginalCorrelation]
+    max_single_weight_after: str
+    max_single_weight_before: str
+    sector_weights_after: list[SectorWeight]
+    sector_weights_before: list[SectorWeight]
+    single_point_accumulation_flags: list[AccumulationFlag]
+    total_equity_after: Money
+    total_equity_before: Money
+
+
+class PortfolioImpactRequest(TypedDict, total=False):
+    """`POST /portfolios/{id}/impact` request."""
+
+    limits: ConcentrationLimits
+    trades: list[ImpactTradeDto]
+
+
+class PortfolioImpactResponse(TypedDict, total=False):
+    """`POST /portfolios/{id}/impact` response: a what-if, never an order."""
+
+    cash_clamped: bool
+    delta: PortfolioImpactDelta
+    gate_passed: bool | None
+    gate_refusal: Any
+    gate_report: Any
+    gate_skipped: str | None
+    portfolio_id: str
+    unclassified_instruments: list[InstrumentId]
+
+
+class PortfolioMetaDto(TypedDict, total=False):
+    """One stored portfolio in a [`PortfoliosListResponse`]."""
+
+    base_currency: Currency
+    name: str
+    portfolio_id: str
+    revision: int
+    workspace_id: str | None
+
+
 class PortfolioPosition(TypedDict, total=False):
     """`GET /portfolio/positions`: one valued open position, flattened across the caller's accounts."""
 
@@ -1899,6 +2312,12 @@ class PortfolioPosition(TypedDict, total=False):
     market_value: str
     quantity: str
     unrealized_pnl: str
+
+
+class PortfolioPositionsResponse(TypedDict, total=False):
+    """`GET /portfolio/positions` response: the valued open positions across the caller's accounts (ADR 0032 §6). Delivery holdings are `GET /portfolio/holdings`."""
+
+    positions: list[PortfolioPosition]
 
 
 class PortfolioRebalanceRequest(TypedDict, total=False):
@@ -1931,6 +2350,65 @@ class PortfolioRebalanceResponse(TypedDict, total=False):
     unaffordable: list[InstrumentId]
 
 
+class PortfolioRiskResponse(TypedDict, total=False):
+    """`GET /portfolios/{id}/risk` response: concentration of the live-marked book, weighting shorts by gross exposure (`tantra-ledger/docs/gaps/0025`)."""
+
+    base_currency: Currency
+    cash_clamped: bool
+    effective_n: str
+    equity: str
+    excluded_accounts: list[str]
+    gross_equity: str
+    gross_exposure: str
+    hhi: str
+    max_single_weight: str
+    portfolio_id: str
+    sector_weights: list[SectorWeight]
+    short_instruments: list[InstrumentId]
+    time_series: Any
+    unclassified_instruments: list[InstrumentId]
+    underlying_weights: list[UnderlyingWeightDto]
+    unmarked_instruments: list[InstrumentId]
+    weights: list[InstrumentWeightDto]
+
+
+class PortfolioSnapshotsResponse(TypedDict, total=False):
+    """Portfolio snapshots response."""
+
+    snapshots: list[SnapshotEntry]
+    total_count: int
+
+
+class PortfolioSummaryResponse(TypedDict, total=False):
+    """`GET /portfolio` response: the caller's valued portfolio (plan 0014 / gap 0040)."""
+
+    accounts: list[PortfolioAccount]
+    base_currency: Currency
+    cash: str
+    equity: str
+    excluded_accounts: list[str]
+    holdings: list[PortfolioHolding]
+    positions: list[PortfolioPosition]
+    positions_value: str
+    realized_pnl: str
+    revision: int
+    unmarked_instruments: list[InstrumentId]
+    unrealized_pnl: str
+
+
+class PortfolioValueChartResponse(TypedDict, total=False):
+    """Portfolio value chart response."""
+
+    points: list[EquityPoint]
+    summary: EquityCurveSummary
+
+
+class PortfoliosListResponse(TypedDict, total=False):
+    """`GET /portfolios` response: the caller's stored portfolios, sorted by id."""
+
+    portfolios: list[PortfolioMetaDto]
+
+
 class Position(TypedDict, total=False):
     """An open intraday or carried position."""
 
@@ -1940,6 +2418,13 @@ class Position(TypedDict, total=False):
     realized_pnl: Money
     side: PositionSide
     unrealized_pnl: Money
+
+
+class PositionAuditTrailResponse(TypedDict, total=False):
+    """Position audit trail response."""
+
+    entries: list[AuditEntry]
+    total_count: int
 
 
 class PositionsCloseResponse(TypedDict, total=False):
@@ -1989,17 +2474,17 @@ class ProbabilityLevelRow(TypedDict, total=False):
 class Profile(TypedDict, total=False):
     """Everything stored for one user (`GET` / `PUT /profile`)."""
 
-    alerts: Any
+    alerts: FreeFormJson
     layouts: dict[str, Any]
     modules: dict[str, Any]
-    portfolios: Any
-    preferences: Any
+    portfolios: FreeFormJson
+    preferences: FreeFormJson
     revision: int
-    risk_profiles: Any
+    risk_profiles: FreeFormJson
     shortlist: list[str]
     watchlists: dict[str, Any]
-    workbench: Any
-    workspaces: Any
+    workbench: FreeFormJson
+    workspaces: FreeFormJson
 
 
 class ProfileRevision(TypedDict, total=False):
@@ -2184,6 +2669,16 @@ class ResponseEnvelope_for_BlockDealsResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_ConcentrationRiskResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_DepthResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -2194,7 +2689,37 @@ class ResponseEnvelope_for_DepthResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_FeesReportResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_InstrumentDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_LayoutsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_LedgerHistoryResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -2225,6 +2750,16 @@ class ResponseEnvelope_for_LedgerOrdersResponse(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_MarketCalendarResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_ModulesResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -2274,6 +2809,126 @@ class ResponseEnvelope_for_PlaceOrderResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_PortfolioAccountsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioDeletedResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioDocumentDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioHoldingsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioImpactResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioPositionsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioRiskResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioSnapshotsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioSummaryResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfolioValueChartResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PortfoliosListResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_PositionAuditTrailResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_PositionsCloseResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -2295,6 +2950,26 @@ class ResponseEnvelope_for_PriceAlertDto(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_PriceAlertsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_Profile(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_ProfileRevision(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -2334,6 +3009,26 @@ class ResponseEnvelope_for_SymbolProfileDto(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_TaxReportResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_TradesResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_TradingStateChange(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -2345,6 +3040,16 @@ class ResponseEnvelope_for_TradingStateChange(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_TradingStateResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_WeightedAverageCostResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -2514,6 +3219,13 @@ class SectorBuildupSummaryDto(TypedDict, total=False):
     short_covering: int
 
 
+class SectorWeight(TypedDict, total=False):
+    """Weight of one sector in a portfolio."""
+
+    sector: str
+    weight: str
+
+
 class SeriesFillDto(TypedDict, total=False):
     """Shaded fill between two named indicator series (`fill` primitive)."""
 
@@ -2589,6 +3301,23 @@ class SmartOiZoneDto(TypedDict, total=False):
     low_strike: str
     net_oi_change: str
     side: SmartOiSideDto
+
+
+class SnapshotEntry(TypedDict, total=False):
+    """Portfolio snapshot entry (historical)."""
+
+    accounts: int
+    date: str
+    day_change: str
+    day_change_pct: str
+    id: str
+    positions: int
+    positions_value: str
+    realized_pnl: str
+    total_cash: str
+    total_equity: str
+    ts_event: str
+    unrealized_pnl: str
 
 
 class SnoozeAlertRuleRequest(TypedDict, total=False):
@@ -2913,6 +3642,95 @@ class SymbolProfileDto(TypedDict, total=False):
     website: str | None
 
 
+class TargetWeightDto(TypedDict, total=False):
+    """A target weight for one instrument."""
+
+    instrument: InstrumentId
+    weight_pct: str
+
+
+class TaxReportResponse(TypedDict, total=False):
+    """Tax report response."""
+
+    summary: TaxReportSummary
+    total_count: int
+    transactions: list[TaxTransaction]
+
+
+class TaxReportSummary(TypedDict, total=False):
+    """Tax report summary."""
+
+    total_exchange_charges: str
+    total_gst: str
+    total_ltcg: str
+    total_net_gain_loss: str
+    total_sebi_fees: str
+    total_stamp_duty: str
+    total_stcg: str
+    total_stt: str
+    total_tax_liability: str
+
+
+class TaxTransaction(TypedDict, total=False):
+    """Tax transaction for STCG/LTCG reporting."""
+
+    buy_date: str
+    buy_price: str
+    category: str
+    date: str
+    exchange: str
+    exchange_charges: str
+    gain_loss: str
+    gain_loss_usd: str | None
+    gst: str
+    holding_period_days: int
+    id: str
+    instrument: str
+    ltcg: str
+    net_gain_loss: str
+    quantity: str
+    sebi_fees: str
+    sell_date: str
+    sell_price: str
+    side: OrderSide
+    stamp_duty: str
+    stcg: str
+    stt: str
+    symbol: str
+    tax_liability: str
+    total_charges: str
+    ts_event: str
+
+
+class TimeSeriesRiskDto(TypedDict, total=False):
+    """Time-series risk of the portfolio at constant current weights (`tantra-runtime/docs/gaps/0050`)."""
+
+    annual_return: str | None
+    as_of: str
+    attribution: list[HoldingRiskAttributionDto]
+    available: bool
+    benchmark: Any
+    benchmark_available: bool
+    benchmark_metrics_unavailable_reason: str
+    benchmark_requested: str
+    best_day: str | None
+    beta: str | None
+    conditional_value_at_risk_95: str | None
+    correlations: Any
+    excess_return: str | None
+    excluded_instruments: list[ExcludedInstrumentDto]
+    max_drawdown: str | None
+    metric_notes: list[MetricUnavailableDto]
+    observation_days: int
+    range: RiskRangeDto
+    sharpe_ratio: str | None
+    tracking_error: str | None
+    unavailable_reason: str | None
+    value_at_risk_95: str | None
+    volatility: str | None
+    worst_day: str | None
+
+
 class TimeStop(TypedDict, total=False):
     """Time-stop configuration: exit if the trade has not reached `min_progress_r` within `bars` bars of `timeframe`."""
 
@@ -2997,6 +3815,12 @@ class TradePlanPreviewResponse(TypedDict, total=False):
     plan: TradePlan
 
 
+class TradesResponse(TypedDict, total=False):
+    """Trades response."""
+
+    trades: list[Trade]
+
+
 class TradingStateChange(TypedDict, total=False):
     """`PUT /trading-state` response: the state now in force and the one it replaced."""
 
@@ -3025,6 +3849,13 @@ class TrailSpec(TypedDict, total=False):
     breakeven_after: Any
     rule: TrailRule
     time_stop: Any
+
+
+class UnderlyingWeightDto(TypedDict, total=False):
+    """One underlying's gross weight in a concentration read."""
+
+    underlying: str
+    weight: str
 
 
 class UniverseDetailResponse(TypedDict, total=False):
@@ -3087,11 +3918,33 @@ class UpdateAlertRuleRequest(TypedDict, total=False):
     workspace_id: str | None
 
 
+class WACEntry(TypedDict, total=False):
+    """Weighted average cost entry."""
+
+    exchange: str
+    instrument: str
+    mark: str
+    market_value: str
+    quantity: str
+    realized_pnl: str
+    symbol: str
+    total_cost_basis: str
+    total_proceeds: str
+    unrealized_pnl: str
+    weighted_avg_cost: str
+
+
 class Watchlist(TypedDict, total=False):
     """One named watchlist, keyed by its own stable id in `Profile.watchlists`."""
 
     instrument_ids: list[str]
     name: str
+
+
+class WeightedAverageCostResponse(TypedDict, total=False):
+    """Weighted average cost response."""
+
+    entries: list[WACEntry]
 
 
 class ZoneBandDto(TypedDict, total=False):
