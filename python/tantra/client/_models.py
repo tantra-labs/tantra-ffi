@@ -1799,6 +1799,12 @@ class InstrumentWeightDto(TypedDict, total=False):
     weight: str
 
 
+class InstrumentsResponse(TypedDict, total=False):
+    """Instruments response."""
+
+    instruments: list[Any]
+
+
 class IntradayMovementAnalysis(TypedDict, total=False):
     """Tab 3: Intraday movement, session range & HOD/LOD clock profile."""
 
@@ -3076,7 +3082,27 @@ class ResearchDossiersListResponse(TypedDict, total=False):
     dossiers: list[ResearchDossierMetaDto]
 
 
-class ResponseEnvelope(TypedDict, total=False):
+class ResponseEnvelope_for_AlertDigestsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_AlertEventsResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_AlertPresetsResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -3087,6 +3113,26 @@ class ResponseEnvelope(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_AlertRuleDeletedResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_AlertRuleDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_AlertRulesResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -3246,6 +3292,16 @@ class ResponseEnvelope_for_DepthResponse(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_DigestPreferencesDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_FeesReportResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -3266,6 +3322,16 @@ class ResponseEnvelope_for_FreeFormJson(TypedDict, total=False):
     schema_version: str
 
 
+class ResponseEnvelope_for_FuturesHeatmapResponse(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
 class ResponseEnvelope_for_HealthResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
@@ -3277,6 +3343,16 @@ class ResponseEnvelope_for_HealthResponse(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_InstrumentDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_InstrumentsResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
@@ -3707,6 +3783,16 @@ class ResponseEnvelope_for_TaxReportResponse(TypedDict, total=False):
 
 
 class ResponseEnvelope_for_TradeAnnotationDto(TypedDict, total=False):
+    """The response envelope every transport wraps a payload in (ADR 0012)."""
+
+    api_version: str
+    data: Any
+    error: Any
+    meta: Any
+    schema_version: str
+
+
+class ResponseEnvelope_for_TradePlanPreviewResponse(TypedDict, total=False):
     """The response envelope every transport wraps a payload in (ADR 0012)."""
 
     api_version: str
